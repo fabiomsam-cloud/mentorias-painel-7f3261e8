@@ -58,11 +58,11 @@ async function tokenValido() {
   return SESSAO ? SESSAO.a : '';
 }
 
-async function api(acao, dados) {
+async function api(acao, dados, funcao) {
   const t = await tokenValido();
   let r, j = null;
   try {
-    r = await fetch(BASE_FUNCAO, {
+    r = await fetch(BASE_FUNCAO + (funcao ? (LOCAL ? '/' : '-') + funcao : ''), {
       method: 'POST',
       headers: Object.assign({ 'content-type': 'application/json' }, t ? { authorization: 'Bearer ' + t } : (!LOCAL && CHAVE ? { 'x-chave': CHAVE } : {})),
       body: JSON.stringify(Object.assign({ acao }, dados || {})),
@@ -78,7 +78,8 @@ const AREAS = [['geral', 'Visão geral', ''],
   ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'],
   ['simulados', 'Simulados', 'Alunos'], ['alunos', 'Alunos', 'Alunos'], ['comunidade', 'Comunidade', 'Alunos'], ['anne', 'Anne', 'Alunos'],
   ['mentorias', 'Mentorias', 'Negócio'], ['comercial', 'Comercial', 'Negócio'], ['marketing', 'Marketing', 'Negócio'], ['equipe', 'Equipe', 'Negócio']];
-const NO_AR = ['edital'];
+const NO_AR = ['edital', 'provas'];
+const TELAS = {}, AO_ENTRAR = {}, ACOES = {}, SELOS = {}; // cada área registra a sua tela, a carga de dados, as ações e o selo do menu
 const TIPOS = ['Teoria', 'Letra de lei', 'Cálculo', 'Interpretação de texto'];
 const CURTO = { 'Língua Portuguesa': 'Português', 'Raciocínio Lógico-Matemático': 'Rac. Lógico', 'Ética e Cidadania': 'Ética', 'Língua Estrangeira (Inglês ou Espanhol)': 'Líng. Estrangeira', 'Legislação de Trânsito': 'Trânsito', 'Direito Administrativo': 'Administrativo', 'Direito Constitucional': 'Constitucional', 'Direito Penal': 'Penal', 'Direito Processual Penal': 'Proc. Penal', 'Legislação Especial': 'Leg. Especial', 'Direitos Humanos': 'Dir. Humanos' };
 const SITUACAO = { referencia: 'Edital de referência: é o último publicado', publicado: 'Edital publicado', encerrado: 'Edital encerrado' };
@@ -86,7 +87,7 @@ const FORMATO = { certo_errado: 'Certo ou errado', multipla_escolha: 'Múltipla 
 const PERFIL = { administrador: 'Administrador', pedagogico: 'Pedagógico', revisor: 'Revisor', marketing: 'Marketing', comercial: 'Comercial', atendimento: 'Atendimento' };
 const CAMPO = { subitem: 'subitem', cod_subitem: 'código do subitem', lei_ligada: 'lei ligada', tipo: 'tipo', observacao: 'observação' };
 
-const S = { tela: 'app', ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
+const S = { tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'edital', ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -108,7 +109,8 @@ function moldura() {
   document.getElementById('nav').innerHTML = AREAS.map(a => {
     const t = a[2] && a[2] !== g ? `<span class="grp">${a[2]}</span>` : ''; g = a[2];
     const vivo = NO_AR.includes(a[0]);
-    return t + `<button ${vivo ? 'aria-current="page"' : 'disabled'}>${a[1]}${vivo ? (falta ? `<i class="num">${falta}</i>` : '') : '<small>em breve</small>'}</button>`;
+    const selo = a[0] === 'edital' ? falta : (S.ed && SELOS[a[0]] ? SELOS[a[0]]() : 0);
+    return t + `<button ${vivo ? `data-ac="area" data-v="${a[0]}" ${S.area === a[0] ? 'aria-current="page"' : ''}` : 'disabled'}>${a[1]}${vivo ? (selo ? `<i class="num">${selo}</i>` : '') : '<small>em breve</small>'}</button>`;
   }).join('');
   const ac = document.getElementById('acesso');
   if (!S.ed) { ac.textContent = ''; return; }
@@ -196,8 +198,9 @@ function listaHtml() {
   return gs.map(g => `<div class="ass"><header><b>${g.cod ? esc(g.cod) + '. ' : ''}${esc(g.nome)}</b><span class="linha"><small class="num">${plural(g.total, 'linha', 'linhas')}</small>${podeEscrever() ? `<button class="botao sec mini" data-ac="renomear" data-v="${g.i}">Renomear</button>` : ''}</span></header>${g.l.map(linhaFicha).join('')}</div>`).join('');
 }
 function registroHtml() {
-  if (!S.registro.length) return '<p class="suave">Nenhuma alteração feita ainda.</p>';
-  return `<div class="reg">${S.registro.map(r => {
+  const doEdital = S.registro.filter(r => /edital|linha|disciplina|acesso/.test(r.acao));
+  if (!doEdital.length) return '<p class="suave">Nenhuma alteração feita ainda.</p>';
+  return `<div class="reg">${doEdital.map(r => {
     const d = r.depois || {}, a = r.antes || {}, cod = r.codigo ? esc(r.codigo) + ': ' : '';
     let o;
     if (r.acao === 'renomear assunto do edital') o = `Assunto «${esc(a.assunto)}» passou a «${esc(d.assunto)}» em ${plural(d.linhas || 0, 'linha', 'linhas')}`;
@@ -275,7 +278,7 @@ function render(manter) {
   else if (S.tela === 'convite') app.innerHTML = telaConvite();
   else if (S.erro) app.innerHTML = `<section class="cartao"><h2>Não deu para abrir o painel</h2><p>${esc(S.erro)}</p><div><button class="botao pet" data-ac="recarregar">Tentar de novo</button></div></section>`;
   else if (!S.ed) app.innerHTML = '<p class="espera">Carregando o edital…</p>';
-  else app.innerHTML = telaEdital();
+  else app.innerHTML = (TELAS[S.area] || telaEdital)();
   if (manter) window.scrollTo(0, y);
   if (S.tela !== 'app') { const c = app.querySelector('input'); if (c) c.focus(); }
 }
@@ -300,6 +303,7 @@ async function inicio() {
   try { S.ed = await api('edital', { mentoria: CONFIG.mentoria }); }
   catch (e) { if (S.tela === 'app') { S.erro = e.message; render(); } return; }
   carregaRegistro();
+  if (S.area !== 'edital' && AO_ENTRAR[S.area]) AO_ENTRAR[S.area]();
   await carregaLinhas(S.ed.disciplinas[0].id);
 }
 
@@ -375,6 +379,8 @@ document.addEventListener('click', e => {
   else if (ac === 'renomear') { const g = grupos(S.linhas[S.disc] || [])[+v]; if (g) abreFolha({ tipo: 'assunto', cod: g.cod, nome: g.nome, total: g.l.length }); }
   else if (ac === 'salvar-linha') salvarLinha();
   else if (ac === 'salvar-assunto') salvarAssunto();
+  else if (ac === 'area') { if (!S.ed || S.tela !== 'app' || v === S.area) return; S.area = v; try { history.replaceState(null, '', location.pathname + location.search + '#' + v); } catch (x) {} fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); }
+  else if (ACOES[ac]) ACOES[ac](v, b, e);
 });
 document.addEventListener('submit', e => {
   if (e.target.id === 'f-login') { e.preventDefault(); entrar(); }

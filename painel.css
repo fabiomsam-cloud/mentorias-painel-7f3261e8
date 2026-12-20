@@ -230,3 +230,17 @@ td.s { color: var(--certo); font-weight: 800; }
 .botao[aria-pressed="true"] { background: var(--petroleo); color: #fff; }
 .fl .cf .quem { flex-basis: 100%; color: var(--suave); font-size: 12px; }
 .ok-c { padding: 6px 9px; }
+
+/* ===== Área Provas ===== */
+.grade4 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.arq input[type=file] { margin-top: 8px; width: 100%; font-size: 13.5px; }
+.marca { display: flex; gap: 9px; align-items: flex-start; font-size: 14px; font-weight: 500; }
+.marca input { width: 18px; height: 18px; margin-top: 2px; }
+.enun { white-space: pre-line; font-weight: 500; }
+.apoio { background: var(--fundo); border-left: 3px solid var(--borda); padding: 8px 10px; white-space: pre-line; font-weight: 400; font-size: 13px; margin-top: 6px; border-radius: 0 8px 8px 0; }
+.it.q select { width: 100%; margin: 5px 0; font: 500 13.5px/1.3 var(--corpo); padding: 7px 8px; border: 1.5px solid var(--borda); border-radius: 8px; background: #fff; }
+.it .ac small { flex-basis: 100%; color: var(--suave); font-size: 12px; }
+a.botao { text-decoration: none; }
+@media (min-width: 900px) { .it.q { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.1fr) 200px; align-items: start; } }
+.it.q .chip { white-space: normal; line-height: 1.35; }
+.it.q .ac { align-content: flex-start; }
