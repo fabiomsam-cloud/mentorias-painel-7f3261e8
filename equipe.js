@@ -45,7 +45,7 @@
           <p class="erro-f" id="eq-erro" role="alert"></p>
           <div class="linha" style="margin-top:8px"><small class="suave">Nenhum e-mail é enviado. O link aparece aqui para você mandar à pessoa.</small><button class="botao" type="submit">Dar acesso</button></div></form></section>
       <section class="cartao"><h2>Perfis e áreas</h2><div style="overflow-x:auto"><table><thead><tr><th>Área</th>${ORDEM.map(p => `<th class="c">${PERFIL[p]}</th>`).join('')}</tr></thead><tbody>${AREAS.filter(a => NO_AR.includes(a[0])).map(a => `<tr><td><b>${a[1]}</b></td>${ORDEM.map(p => { const ve = !QUEM_VE[a[0]] || QUEM_VE[a[0]].includes(p); return `<td class="c ${ve ? 's' : ''}">${ve ? '✓' : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-        <small class="suave">Só aparecem as áreas que já estão no ar. O administrador vê todas. Marketing, comercial e atendimento ganham as suas áreas quando elas forem construídas.</small></section>
+        <small class="suave">Só aparecem as áreas que já estão no ar. O administrador vê todas. Marketing e comercial ganham as suas áreas quando elas forem construídas.</small></section>
       <section class="cartao"><div class="linha"><h2>Últimas ações nesta área</h2><small class="suave">Acessos dados, perfis e links ficam registrados.</small></div>${registroHtml()}</section>`;
   };
 

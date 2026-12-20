@@ -252,3 +252,8 @@ select.busca { max-width: 260px; font-size: 14px; }
 .grupo-ass > b { font: 700 12px/1.2 var(--titulo); letter-spacing: .05em; text-transform: uppercase; color: var(--suave); }
 #ac-opcoes { overflow-y: auto; min-height: 120px; }
 .it .para small { color: var(--suave); }
+
+/* área Alunos */
+.sf.c { background: var(--borda); }
+a.botao { text-decoration: none; }
+.it.al .t .chip { margin-left: 4px; vertical-align: middle; }
