@@ -244,3 +244,11 @@ a.botao { text-decoration: none; }
 @media (min-width: 900px) { .it.q { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.1fr) 200px; align-items: start; } }
 .it.q .chip { white-space: normal; line-height: 1.35; }
 .it.q .ac { align-content: flex-start; }
+
+/* ===== Área Acervo ===== */
+select.busca { max-width: 260px; font-size: 14px; }
+.grupo-ass { padding: 8px 0; border-top: 1px solid var(--linha); display: grid; gap: 7px; }
+.grupo-ass:first-child { border-top: 0; }
+.grupo-ass > b { font: 700 12px/1.2 var(--titulo); letter-spacing: .05em; text-transform: uppercase; color: var(--suave); }
+#ac-opcoes { overflow-y: auto; min-height: 120px; }
+.it .para small { color: var(--suave); }
