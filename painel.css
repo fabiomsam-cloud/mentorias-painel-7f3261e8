@@ -219,3 +219,14 @@ td.s { color: var(--certo); font-weight: 800; }
 .vivo::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--certo); }
 
 .sair { margin-left: 8px; font-size: 12.5px; font-weight: 700; color: var(--azul-forte); text-decoration: underline; }
+
+/* ===== Entrada e conferência ===== */
+.entrar { max-width: 430px; width: 100%; margin: 26px auto 0; padding: 22px; gap: 14px; }
+.entrar .rot { font: 700 11px/1 var(--titulo); letter-spacing: .09em; text-transform: uppercase; color: var(--azul-forte); }
+.entrar form { display: flex; flex-direction: column; gap: 12px; }
+.fl .cf { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.fl .cf .sair { margin-left: 0; }
+@media (min-width: 900px) { .fl { grid-template-columns: 74px minmax(0, 1.5fr) minmax(0, 1fr) 118px 176px; } }
+.botao[aria-pressed="true"] { background: var(--petroleo); color: #fff; }
+.fl .cf .quem { flex-basis: 100%; color: var(--suave); font-size: 12px; }
+.ok-c { padding: 6px 9px; }

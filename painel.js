@@ -1,28 +1,75 @@
 // Painel administrativo das mentorias Elite. Primeira área real: Edital.
-// A tela não lê o banco direto: tudo passa pela função "painel", que confere a chave da equipe.
-const CONFIG = { funcao: 'https://pqvxoxxuzowvzpeuonsq.supabase.co/functions/v1/painel', mentoria: 'elite-prf' };
+// A tela não lê o banco direto: tudo passa pela função "painel", que identifica quem está usando.
+const CONFIG = {
+  funcao: 'https://pqvxoxxuzowvzpeuonsq.supabase.co/functions/v1/painel',
+  auth: 'https://pqvxoxxuzowvzpeuonsq.supabase.co/auth/v1',
+  apikey: 'sb_publishable_ewXiMi_WH97zGGRM8rOy5Q_3Bj_kQSG', // chave pública do projeto: sozinha não abre nenhuma tabela
+  mentoria: 'elite-prf',
+};
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+// No computador de desenvolvimento a página só fala com o servidor local, que repassa os pedidos.
+const BASE_FUNCAO = LOCAL ? '/api' : CONFIG.funcao;
+const BASE_AUTH = LOCAL ? '/auth' : CONFIG.auth;
 
-// A chave chega no endereço (#k=...), fica guardada neste aparelho até a pessoa sair, e some do endereço.
-let CHAVE = '';
-try { CHAVE = localStorage.getItem('painel-chave') || ''; } catch (e) {}
+// ---------- Quem está usando: login por pessoa (sessão) ou chave provisória
+let SESSAO = null, CHAVE = '';
+try { SESSAO = JSON.parse(localStorage.getItem('painel-sessao') || 'null'); CHAVE = localStorage.getItem('painel-chave') || ''; } catch (e) {}
 const mk = location.hash.match(/k=([A-Za-z0-9_-]{32,200})/);
-if (mk) {
-  CHAVE = mk[1];
-  try { localStorage.setItem('painel-chave', CHAVE); history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-}
-const PONTE = LOCAL && !CHAVE; // no computador de desenvolvimento, o servidor local guarda a chave
+const mc = location.hash.match(/convite=([A-Za-z0-9_-]{20,200})/);
+const CONVITE = mc ? mc[1] : '';
+if (mk) { CHAVE = mk[1]; try { localStorage.setItem('painel-chave', CHAVE); } catch (e) {} }
+if (mk || mc) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+const PEDE_LOGIN = LOCAL && /[?&]login\b/.test(location.search); // só para testar a tela de entrada no desenvolvimento
+const semLogin = () => !SESSAO && (LOCAL ? !PEDE_LOGIN : !!CHAVE); // entra pela chave (ou pela ponte local)
 
-async function api(acao, dados) {
+function guardaSessao(j) {
+  SESSAO = j && j.access_token ? { a: j.access_token, r: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 } : null;
+  try { if (SESSAO) localStorage.setItem('painel-sessao', JSON.stringify(SESSAO)); else localStorage.removeItem('painel-sessao'); } catch (e) {}
+}
+function esqueceChave() { CHAVE = ''; try { localStorage.removeItem('painel-chave'); } catch (e) {} }
+function traduz(j) {
+  const t = j ? [j.error_code, j.code, j.error, j.msg, j.error_description, j.message].join(' ') : '';
+  if (/invalid_credentials|invalid_grant|Invalid login/i.test(t)) return 'E-mail ou senha incorretos.';
+  if (/otp_expired|expired|invalid.*token|token.*invalid/i.test(t)) return 'Este link já foi usado ou venceu. Peça um link novo.';
+  if (/weak_password|at least|should be/i.test(t)) return 'Senha fraca. Use pelo menos 10 caracteres.';
+  if (/same_password/i.test(t)) return 'Escolha uma senha diferente da anterior.';
+  if (/rate|too many/i.test(t)) return 'Muitas tentativas. Espere um minuto e tente de novo.';
+  return 'Não deu para entrar. Tente de novo.';
+}
+async function auth(caminho, corpo, metodo, portador) {
   let r, j = null;
   try {
-    r = await fetch(PONTE ? '/api' : CONFIG.funcao, {
+    r = await fetch(BASE_AUTH + caminho, {
+      method: metodo || 'POST',
+      headers: Object.assign({ 'content-type': 'application/json', apikey: CONFIG.apikey }, portador ? { authorization: 'Bearer ' + portador } : {}),
+      body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+    j = await r.json().catch(() => null);
+  } catch (e) { throw new Error('Não consegui falar com o servidor de login. Confira a internet e tente de novo.'); }
+  if (!r.ok) throw new Error(traduz(j));
+  return j;
+}
+let renovando = null;
+async function tokenValido() {
+  if (!SESSAO) return '';
+  if (SESSAO.exp - Date.now() > 90000) return SESSAO.a;
+  if (!renovando) renovando = auth('/token?grant_type=refresh_token', { refresh_token: SESSAO.r }).then(guardaSessao, () => guardaSessao(null)).finally(() => { renovando = null; });
+  await renovando;
+  return SESSAO ? SESSAO.a : '';
+}
+
+async function api(acao, dados) {
+  const t = await tokenValido();
+  let r, j = null;
+  try {
+    r = await fetch(BASE_FUNCAO, {
       method: 'POST',
-      headers: Object.assign({ 'content-type': 'application/json' }, PONTE ? {} : { 'x-chave': CHAVE }),
+      headers: Object.assign({ 'content-type': 'application/json' }, t ? { authorization: 'Bearer ' + t } : (!LOCAL && CHAVE ? { 'x-chave': CHAVE } : {})),
       body: JSON.stringify(Object.assign({ acao }, dados || {})),
     });
     j = await r.json();
   } catch (e) { throw new Error('Não consegui falar com o banco. Confira a internet e tente de novo.'); }
+  if (r.status === 401 && t) { guardaSessao(null); S.tela = 'login'; S.ed = null; render(); throw new Error('Sua entrada venceu. Entre de novo.'); }
   if (!r.ok || !j || j.erro) throw new Error((j && j.erro) || 'O banco não respondeu como esperado. Tente de novo.');
   return j;
 }
@@ -37,15 +84,18 @@ const CURTO = { 'Língua Portuguesa': 'Português', 'Raciocínio Lógico-Matemá
 const SITUACAO = { referencia: 'Edital de referência: é o último publicado', publicado: 'Edital publicado', encerrado: 'Edital encerrado' };
 const FORMATO = { certo_errado: 'Certo ou errado', multipla_escolha: 'Múltipla escolha' };
 const PERFIL = { administrador: 'Administrador', pedagogico: 'Pedagógico', revisor: 'Revisor', marketing: 'Marketing', comercial: 'Comercial', atendimento: 'Atendimento' };
+const CAMPO = { subitem: 'subitem', cod_subitem: 'código do subitem', lei_ligada: 'lei ligada', tipo: 'tipo', observacao: 'observação' };
 
-const S = { ed: null, erro: '', disc: null, linhas: {}, carregandoLinhas: false, erroLinhas: '', busca: '', folha: null, salvando: false, registro: [] };
+const S = { tela: 'app', ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const sem = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 const quando = d => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-const podeEscrever = () => S.ed && ['administrador', 'pedagogico'].includes(S.ed.perfil);
+const eu = () => (S.ed && S.ed.eu) || { nome: '', perfis: [], modo: '' };
+const podeEscrever = () => eu().perfis.some(p => p === 'administrador' || p === 'pedagogico');
+const podeConferir = () => podeEscrever() && eu().modo === 'login';
 const discAtual = () => S.ed.disciplinas.find(d => d.id === S.disc);
 
 let relogio;
@@ -60,11 +110,63 @@ function moldura() {
     const vivo = NO_AR.includes(a[0]);
     return t + `<button ${vivo ? 'aria-current="page"' : 'disabled'}>${a[1]}${vivo ? (falta ? `<i class="num">${falta}</i>` : '') : '<small>em breve</small>'}</button>`;
   }).join('');
-  if (S.ed) {
-    const e = S.ed.edital;
-    document.getElementById('ment').innerHTML = `<b>${esc(e.mentoria)}</b><small>Edital de ${esc(e.ano)} · ${esc(e.banca)} · ficha versão ${esc(e.versao_ficha)}</small>`;
-    document.getElementById('acesso').innerHTML = 'Acesso: chave da equipe · ' + esc(PERFIL[S.ed.perfil] || S.ed.perfil) + (CHAVE ? ' <button class="sair" data-ac="sair">Sair deste aparelho</button>' : '');
-  }
+  const ac = document.getElementById('acesso');
+  if (!S.ed) { ac.textContent = ''; return; }
+  const e = S.ed.edital, q = eu();
+  document.getElementById('ment').innerHTML = `<b>${esc(e.mentoria)}</b><small>Edital de ${esc(e.ano)} · ${esc(e.banca)} · ficha versão ${esc(e.versao_ficha)}</small>`;
+  const perfis = q.perfis.map(p => PERFIL[p] || p).join(', ');
+  ac.innerHTML = q.modo === 'login'
+    ? `${esc(q.nome)} · ${esc(perfis)} <button class="sair" data-ac="sair">Sair</button>`
+    : `Acesso: chave da equipe · ${esc(perfis)}${CHAVE ? ' <button class="sair" data-ac="sair">Sair deste aparelho</button>' : ''}`;
+}
+
+// ---------- Entrada
+function telaLogin() {
+  return `<section class="cartao entrar"><div class="rot">Painel das mentorias Elite</div><h1>Entrar</h1>
+    <form id="f-login" novalidate>
+      <label class="campo">E-mail<input id="l-email" type="email" autocomplete="username" inputmode="email" autocapitalize="none"></label>
+      <label class="campo">Senha<input id="l-senha" type="password" autocomplete="current-password"></label>
+      <p class="erro-f" id="l-erro" role="alert"></p>
+      <button class="botao pet" type="submit">Entrar</button>
+    </form>
+    <p class="suave">Esqueceu a senha ou é o primeiro acesso? Peça um link novo a um administrador.</p></section>`;
+}
+function telaConvite() {
+  return `<section class="cartao entrar"><div class="rot">Painel das mentorias Elite</div><h1>Crie a sua senha</h1>
+    <p class="suave">Ela vale para as próximas entradas, junto com o seu e-mail. Use pelo menos 10 caracteres.</p>
+    <form id="f-convite" novalidate>
+      <label class="campo">Nova senha<input id="c-senha" type="password" autocomplete="new-password"></label>
+      <label class="campo">Repita a senha<input id="c-senha2" type="password" autocomplete="new-password"></label>
+      <p class="erro-f" id="c-erro" role="alert"></p>
+      <button class="botao pet" type="submit">Salvar a senha e entrar</button>
+    </form></section>`;
+}
+async function entrar() {
+  if (S.salvando) return;
+  const email = document.getElementById('l-email').value.trim(), senha = document.getElementById('l-senha').value, erro = document.getElementById('l-erro');
+  if (!email || !senha) { erro.textContent = 'Preencha o e-mail e a senha.'; return; }
+  S.salvando = true; erro.textContent = '';
+  try { guardaSessao(await auth('/token?grant_type=password', { email, password: senha })); esqueceChave(); S.salvando = false; inicio(); return; }
+  catch (e) { erro.textContent = e.message; }
+  S.salvando = false;
+}
+async function criarSenha() {
+  if (S.salvando) return;
+  const s1 = document.getElementById('c-senha').value, s2 = document.getElementById('c-senha2').value, erro = document.getElementById('c-erro');
+  if (s1.length < 10) { erro.textContent = 'Use pelo menos 10 caracteres.'; return; }
+  if (s1 !== s2) { erro.textContent = 'As duas senhas não são iguais.'; return; }
+  S.salvando = true; erro.textContent = '';
+  try {
+    if (!S.conviteOk) { guardaSessao(await auth('/verify', { type: 'recovery', token_hash: CONVITE })); S.conviteOk = true; }
+    await auth('/user', { password: s1 }, 'PUT', await tokenValido());
+    esqueceChave(); S.salvando = false; S.tela = 'app'; inicio(); torrada('Senha criada. Nas próximas vezes, entre com o seu e-mail e a senha.'); return;
+  } catch (e) { erro.textContent = e.message; }
+  S.salvando = false;
+}
+async function sair() {
+  if (SESSAO) { try { await auth('/logout', null, 'POST', SESSAO.a); } catch (e) {} guardaSessao(null); }
+  esqueceChave();
+  location.replace(location.pathname + (LOCAL ? '?login' : ''));
 }
 
 // ---------- Edital
@@ -78,24 +180,33 @@ function grupos(ls) {
 }
 function linhaFicha(l) {
   const casa = l.origem !== 'edital';
-  return `<div class="fl ${casa ? 'casa' : ''}"><span class="id num">${esc(l.codigo)}</span><span class="tx">${l.cod_subitem ? `<b>${esc(l.cod_subitem)}</b> ` : ''}${l.subitem ? esc(l.subitem) : '<span class="suave">sem subitem: o assunto é a própria linha</span>'}${casa ? '<br><small>Desdobramento da casa</small>' : ''}${l.observacao ? `<br><small>${esc(l.observacao)}</small>` : ''}</span><span class="az">${esc(l.lei_ligada)}</span><span class="az">${esc(l.tipo)}</span><span class="cf">${podeEscrever() ? `<button class="botao sec mini" data-ac="editar" data-v="${l.id}">Editar</button>` : ''}</span></div>`;
+  const conf = l.conferido_em
+    ? `<span class="ok-c">Conferida</span>${podeConferir() ? `<button class="sair" data-ac="desconferir" data-v="${l.id}">desfazer</button>` : ''}`
+    : (podeConferir() ? `<button class="botao pet mini" data-ac="conferir" data-v="${l.id}">Conferir</button>` : '');
+  return `<div class="fl ${casa ? 'casa' : ''}"><span class="id num">${esc(l.codigo)}</span><span class="tx">${l.cod_subitem ? `<b>${esc(l.cod_subitem)}</b> ` : ''}${l.subitem ? esc(l.subitem) : '<span class="suave">sem subitem: o assunto é a própria linha</span>'}${casa ? '<br><small>Desdobramento da casa</small>' : ''}${l.observacao ? `<br><small>${esc(l.observacao)}</small>` : ''}</span><span class="az">${esc(l.lei_ligada)}</span><span class="az">${esc(l.tipo)}</span><span class="cf">${conf}${podeEscrever() ? `<button class="botao sec mini" data-ac="editar" data-v="${l.id}">Editar</button>` : ''}${l.conferido_em ? `<small class="quem">${l.conferido_por_nome ? 'por ' + esc(l.conferido_por_nome) + ' · ' : ''}${esc(quando(l.conferido_em))}</small>` : ''}</span></div>`;
 }
 function listaHtml() {
   if (S.erroLinhas) return `<p class="nota"><b>Não deu para carregar as linhas.</b> ${esc(S.erroLinhas)} <button class="botao sec mini" data-ac="disc" data-v="${S.disc}">Tentar de novo</button></p>`;
   const todas = S.linhas[S.disc];
   if (!todas) return '<p class="espera">Carregando as linhas…</p>';
   const q = sem(S.busca.trim());
-  const gs = grupos(todas).map((g, i) => ({ i, cod: g.cod, nome: g.nome, total: g.l.length, l: q ? g.l.filter(l => sem([l.codigo, l.assunto, l.cod_subitem, l.subitem, l.lei_ligada].join(' ')).includes(q)) : g.l })).filter(g => g.l.length);
-  if (!gs.length) return '<p class="suave">Nenhuma linha desta disciplina tem esse texto.</p>';
+  const serve = l => (!S.soFalta || !l.conferido_em) && (!q || sem([l.codigo, l.assunto, l.cod_subitem, l.subitem, l.lei_ligada].join(' ')).includes(q));
+  const gs = grupos(todas).map((g, i) => ({ i, cod: g.cod, nome: g.nome, total: g.l.length, l: g.l.filter(serve) })).filter(g => g.l.length);
+  if (!gs.length) return `<p class="suave">${q ? 'Nenhuma linha desta disciplina tem esse texto.' : 'Todas as linhas desta disciplina já foram conferidas.'}</p>`;
   return gs.map(g => `<div class="ass"><header><b>${g.cod ? esc(g.cod) + '. ' : ''}${esc(g.nome)}</b><span class="linha"><small class="num">${plural(g.total, 'linha', 'linhas')}</small>${podeEscrever() ? `<button class="botao sec mini" data-ac="renomear" data-v="${g.i}">Renomear</button>` : ''}</span></header>${g.l.map(linhaFicha).join('')}</div>`).join('');
 }
 function registroHtml() {
   if (!S.registro.length) return '<p class="suave">Nenhuma alteração feita ainda.</p>';
   return `<div class="reg">${S.registro.map(r => {
-    const d = r.depois || {}, a = r.antes || {};
-    const o = r.acao === 'renomear assunto do edital'
-      ? `Assunto «${esc(a.assunto)}» passou a «${esc(d.assunto)}» em ${plural(d.linhas || 0, 'linha', 'linhas')}`
-      : `${r.codigo ? esc(r.codigo) + ': ' : ''}` + Object.keys(d).map(k => `${esc({ subitem: 'subitem', cod_subitem: 'código do subitem', lei_ligada: 'lei ligada', tipo: 'tipo', observacao: 'observação' }[k] || k)} de «${esc(a[k] == null ? 'vazio' : a[k])}» para «${esc(d[k] == null ? 'vazio' : d[k])}»`).join('; ');
+    const d = r.depois || {}, a = r.antes || {}, cod = r.codigo ? esc(r.codigo) + ': ' : '';
+    let o;
+    if (r.acao === 'renomear assunto do edital') o = `Assunto «${esc(a.assunto)}» passou a «${esc(d.assunto)}» em ${plural(d.linhas || 0, 'linha', 'linhas')}`;
+    else if (r.acao === 'conferir linha do edital') o = cod + 'linha conferida';
+    else if (r.acao === 'desfazer conferência da linha') o = cod + 'conferência desfeita';
+    else if (r.acao === 'conferir disciplina inteira') o = `Disciplina inteira conferida (${plural(d.linhas || 0, 'linha', 'linhas')})`;
+    else if (r.acao === 'dar acesso ao painel') o = `Acesso ao painel para ${esc(d.nome)} (${esc(PERFIL[d.perfil] || d.perfil)})`;
+    else if (r.acao === 'gerar link novo de acesso') o = `Link novo de acesso para ${esc(d.nome)}`;
+    else o = cod + Object.keys(d).filter(k => CAMPO[k]).map(k => `${CAMPO[k]} de «${esc(a[k] == null ? 'vazio' : a[k])}» para «${esc(d[k] == null ? 'vazio' : d[k])}»`).join('; ') + (d.conferida === false ? ' (a conferência voltou a zero)' : '');
     return `<div>${o}<small>${esc(quando(r.criado_em))} · ${esc(String(r.autor).replace('chave:', 'chave da equipe, '))}</small></div>`;
   }).join('')}</div>`;
 }
@@ -109,7 +220,7 @@ function telaEdital() {
     <div class="trilho v"><b style="width:${pct(conf, total)}%"></b></div>
     <div class="leg"><span><i style="background:#fff"></i>texto do edital</span><span><i style="background:var(--azul-fraco)"></i>proposta da IA</span><span><i style="background:#FFE2B8"></i>desdobramento da casa</span></div>
     ${e.fonte ? `<p class="nota"><b>Atenção.</b> ${esc(e.fonte)}</p>` : ''}
-    <p class="nota"><b>Conferir linha.</b> A conferência fica com o nome de quem conferiu, então o botão entra junto com o login da equipe. Por enquanto esta tela corrige os textos.</p>
+    ${podeConferir() ? '<p class="nota"><b>Conferir linha.</b> A conferência fica com o seu nome e a data. Se o texto de uma linha conferida mudar, a conferência dela volta a zero.</p>' : '<p class="nota"><b>Conferir linha.</b> A conferência fica com o nome de quem conferiu, então só aparece para quem entra com o próprio login.</p>'}
   </section>
   <div class="duas">
     <section class="cartao"><h2>Dados da prova</h2>
@@ -119,9 +230,9 @@ function telaEdital() {
       ${ds.some(x => x.questoes_prova == null) ? '<p class="nota"><b>Itens por disciplina.</b> O edital só informa o total por bloco. A divisão por disciplina, que o ciclo do plano usa, sai das provas enviadas na área Provas.</p>' : ''}</section>
   </div>
   <section class="cartao">
-    <div class="linha"><h2>Assuntos do edital</h2><input class="busca" id="busca" type="search" placeholder="Procurar nesta disciplina" aria-label="Procurar nesta disciplina" value="${esc(S.busca)}"></div>
+    <div class="linha"><h2>Assuntos do edital</h2><span class="linha"><button class="botao sec mini" data-ac="sofalta" aria-pressed="${S.soFalta}">${S.soFalta ? 'Mostrar todas as linhas' : 'Só as não conferidas'}</button><input class="busca" id="busca" type="search" placeholder="Procurar nesta disciplina" aria-label="Procurar nesta disciplina" value="${esc(S.busca)}"></span></div>
     <div class="filtros" role="group" aria-label="Disciplina">${ds.map(x => `<button data-ac="disc" data-v="${x.id}" aria-pressed="${x.id === S.disc}">${esc(CURTO[x.disciplina] || x.disciplina)}</button>`).join('')}</div>
-    <div class="linha"><span><b>${esc(d.disciplina)}</b> <span class="suave">· Bloco ${esc(d.bloco)} · ${plural(d.assuntos, 'assunto', 'assuntos')} · ${plural(d.linhas, 'linha', 'linhas')} · ${d.conferidas} conferidas</span></span></div>
+    <div class="linha"><span><b>${esc(d.disciplina)}</b> <span class="suave">· Bloco ${esc(d.bloco)} · ${plural(d.assuntos, 'assunto', 'assuntos')} · ${plural(d.linhas, 'linha', 'linhas')} · ${plural(d.conferidas, 'conferida', 'conferidas')}</span></span>${podeConferir() ? `<button class="botao pet mini" data-ac="confdisc" ${d.conferidas === d.linhas ? 'disabled' : ''}>Conferir a disciplina inteira</button>` : ''}</div>
     <div id="lista">${listaHtml()}</div>
   </section>
   <section class="cartao"><div class="linha"><h2>Últimas alterações</h2><small class="suave">Toda mudança fica registrada com o valor de antes e o de depois.</small></div><div id="registro">${registroHtml()}</div></section>`;
@@ -141,12 +252,12 @@ function folhaHtml() {
       <label class="campo">Tipo<select id="f-tipo">${TIPOS.map(t => `<option ${t === l.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="campo">Observação do pedagógico<textarea id="f-obs" rows="3" maxlength="1000">${esc(l.observacao)}</textarea></label>
       <p class="erro-f" id="f-erro" role="alert"></p>
-      <div class="linha"><small class="suave">A alteração fica registrada.</small><button class="botao pet" data-ac="salvar-linha">Salvar</button></div>
+      <div class="linha"><small class="suave">${l.conferido_em ? 'Mudar o texto zera a conferência desta linha.' : 'A alteração fica registrada.'}</small><button class="botao pet" data-ac="salvar-linha">Salvar</button></div>
     </div></div>`;
   }
   return `<div class="veu" data-ac="fecha"><div class="folha" role="dialog" aria-label="Renomear assunto">
     <div class="linha"><h2>Renomear assunto</h2><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
-    <p class="suave">${esc(discAtual().disciplina)} · vale para ${f.total === 1 ? 'a única linha' : 'as ' + f.total + ' linhas'} deste assunto.</p>
+    <p class="suave">${esc(discAtual().disciplina)} · vale para ${f.total === 1 ? 'a única linha' : 'as ' + f.total + ' linhas'} deste assunto. Linhas já conferidas voltam para conferência.</p>
     <label class="campo">Nome do assunto no edital<textarea id="f-nome" rows="3" maxlength="600">${esc(f.nome)}</textarea></label>
     <p class="erro-f" id="f-erro" role="alert"></p>
     <div class="linha"><small class="suave">A alteração fica registrada.</small><button class="botao pet" data-ac="salvar-assunto">Salvar</button></div>
@@ -160,10 +271,13 @@ function erroFolha(t) { const e = document.getElementById('f-erro'); if (e) e.te
 function render(manter) {
   const y = window.scrollY, app = document.getElementById('app');
   moldura();
-  if (S.erro) app.innerHTML = `<section class="cartao"><h2>Não deu para abrir o painel</h2><p>${esc(S.erro)}</p><div><button class="botao pet" data-ac="recarregar">Tentar de novo</button></div></section>`;
+  if (S.tela === 'login') app.innerHTML = telaLogin();
+  else if (S.tela === 'convite') app.innerHTML = telaConvite();
+  else if (S.erro) app.innerHTML = `<section class="cartao"><h2>Não deu para abrir o painel</h2><p>${esc(S.erro)}</p><div><button class="botao pet" data-ac="recarregar">Tentar de novo</button></div></section>`;
   else if (!S.ed) app.innerHTML = '<p class="espera">Carregando o edital…</p>';
   else app.innerHTML = telaEdital();
   if (manter) window.scrollTo(0, y);
+  if (S.tela !== 'app') { const c = app.querySelector('input'); if (c) c.focus(); }
 }
 function redesenhaLista() { const e = document.getElementById('lista'); if (e) e.innerHTML = listaHtml(); }
 
@@ -175,14 +289,16 @@ async function carregaLinhas(id) {
   render(true);
   if (S.linhas[id]) return;
   try { S.linhas[id] = (await api('linhas', { disciplina_id: id })).linhas; }
-  catch (e) { S.erroLinhas = e.message; }
+  catch (e) { if (S.tela !== 'app') return; S.erroLinhas = e.message; }
   if (S.disc === id) redesenhaLista();
 }
 async function inicio() {
-  S.erro = ''; S.ed = null; render();
-  if (!PONTE && !CHAVE) { S.erro = 'Acesso restrito. Abra o painel pelo link com a chave da equipe.'; render(); return; }
+  S.erro = ''; S.ed = null; S.linhas = {};
+  if (CONVITE && !S.conviteOk) { S.tela = 'convite'; render(); return; }
+  if (!SESSAO && !semLogin()) { S.tela = 'login'; render(); return; }
+  S.tela = 'app'; render();
   try { S.ed = await api('edital', { mentoria: CONFIG.mentoria }); }
-  catch (e) { S.erro = e.message; render(); return; }
+  catch (e) { if (S.tela === 'app') { S.erro = e.message; render(); } return; }
   carregaRegistro();
   await carregaLinhas(S.ed.disciplinas[0].id);
 }
@@ -196,8 +312,9 @@ async function salvarLinha() {
     const r = await api('salvar-linha', { id: l.id, campos });
     const limpa = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t || null; };
     Object.assign(l, { cod_subitem: limpa(campos.cod_subitem), subitem: limpa(campos.subitem), lei_ligada: limpa(campos.lei_ligada), tipo: campos.tipo, observacao: limpa(campos.observacao) });
-    fechaFolha(); redesenhaLista();
-    torrada(r.mudou ? 'Linha salva. A alteração ficou registrada.' : 'Nada mudou nesta linha.');
+    if (r.desconferida) { l.conferido_em = null; l.conferido_por_nome = null; discAtual().conferidas--; }
+    fechaFolha(); render(true);
+    torrada(!r.mudou ? 'Nada mudou nesta linha.' : r.desconferida ? 'Linha salva. Ela voltou para conferência.' : 'Linha salva. A alteração ficou registrada.');
     if (r.mudou) carregaRegistro();
   } catch (e) { erroFolha(e.message); }
   S.salvando = false;
@@ -209,11 +326,37 @@ async function salvarAssunto() {
   S.salvando = true; erroFolha('');
   try {
     const r = await api('renomear-assunto', { disciplina_id: S.disc, cod_assunto: f.cod, de: f.nome, para });
-    S.linhas[S.disc].forEach(l => { if (l.assunto === f.nome && l.cod_assunto === f.cod) { l.assunto = para; if (r.catalogo && l.origem === 'edital' && l.catalogo_nome === f.nome) l.catalogo_nome = para; } });
-    fechaFolha(); redesenhaLista();
+    if (r.linhas) S.linhas[S.disc].forEach(l => { if (l.assunto === f.nome && l.cod_assunto === f.cod) { l.assunto = para; l.conferido_em = null; l.conferido_por_nome = null; if (r.catalogo && l.origem === 'edital' && l.catalogo_nome === f.nome) l.catalogo_nome = para; } });
+    if (r.desconferidas) discAtual().conferidas -= r.desconferidas;
+    fechaFolha(); render(true);
     torrada(r.linhas ? 'Assunto renomeado em ' + plural(r.linhas, 'linha', 'linhas') + '.' : 'O nome já era esse.');
     if (r.linhas) carregaRegistro();
   } catch (e) { erroFolha(e.message); }
+  S.salvando = false;
+}
+async function conferir(id, marcar) {
+  if (S.salvando) return;
+  const l = (S.linhas[S.disc] || []).find(x => x.id === id); if (!l) return;
+  S.salvando = true;
+  try {
+    const r = await api('conferir-linha', { id, conferida: marcar });
+    if (r.mudou) { l.conferido_em = marcar ? new Date().toISOString() : null; l.conferido_por_nome = marcar ? r.conferido_por_nome : null; discAtual().conferidas += marcar ? 1 : -1; carregaRegistro(); }
+    render(true);
+  } catch (e) { torrada(e.message); }
+  S.salvando = false;
+}
+async function conferirDisciplina() {
+  if (S.salvando) return;
+  const d = discAtual(), falta = d.linhas - d.conferidas;
+  if (!falta || !confirm(`Marcar ${falta === 1 ? 'a linha' : 'as ' + falta + ' linhas'} ainda não conferidas de ${d.disciplina} como conferidas por você?`)) return;
+  S.salvando = true;
+  try {
+    const r = await api('conferir-disciplina', { disciplina_id: d.id });
+    const agora = new Date().toISOString();
+    (S.linhas[d.id] || []).forEach(l => { if (!l.conferido_em) { l.conferido_em = agora; l.conferido_por_nome = r.conferido_por_nome; } });
+    d.conferidas = d.linhas; render(true); carregaRegistro();
+    torrada('Disciplina conferida: ' + plural(r.linhas, 'linha', 'linhas') + ' com o seu nome.');
+  } catch (e) { torrada(e.message); }
   S.salvando = false;
 }
 
@@ -222,12 +365,20 @@ document.addEventListener('click', e => {
   const ac = b.dataset.ac, v = b.dataset.v;
   if (ac === 'fecha') { if (b.classList.contains('veu') && e.target.closest('.folha')) return; fechaFolha(); }
   else if (ac === 'recarregar') inicio();
-  else if (ac === 'sair') { try { localStorage.removeItem('painel-chave'); } catch (x) {} location.reload(); }
+  else if (ac === 'sair') sair();
   else if (ac === 'disc') { if (S.erroLinhas) delete S.linhas[v]; carregaLinhas(v); }
+  else if (ac === 'sofalta') { S.soFalta = !S.soFalta; render(true); }
+  else if (ac === 'conferir') conferir(v, true);
+  else if (ac === 'desconferir') conferir(v, false);
+  else if (ac === 'confdisc') conferirDisciplina();
   else if (ac === 'editar') { const l = (S.linhas[S.disc] || []).find(x => x.id === v); if (l) abreFolha({ tipo: 'linha', linha: l }); }
   else if (ac === 'renomear') { const g = grupos(S.linhas[S.disc] || [])[+v]; if (g) abreFolha({ tipo: 'assunto', cod: g.cod, nome: g.nome, total: g.l.length }); }
   else if (ac === 'salvar-linha') salvarLinha();
   else if (ac === 'salvar-assunto') salvarAssunto();
+});
+document.addEventListener('submit', e => {
+  if (e.target.id === 'f-login') { e.preventDefault(); entrar(); }
+  else if (e.target.id === 'f-convite') { e.preventDefault(); criarSenha(); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'busca') { S.busca = e.target.value; redesenhaLista(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.folha) fechaFolha(); });
