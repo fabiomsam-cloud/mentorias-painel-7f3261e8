@@ -78,7 +78,7 @@ const AREAS = [['geral', 'Visão geral', ''],
   ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'],
   ['simulados', 'Simulados', 'Alunos'], ['alunos', 'Alunos', 'Alunos'], ['comunidade', 'Comunidade', 'Alunos'], ['anne', 'Anne', 'Alunos'],
   ['mentorias', 'Mentorias', 'Negócio'], ['comercial', 'Comercial', 'Negócio'], ['marketing', 'Marketing', 'Negócio'], ['equipe', 'Equipe', 'Negócio']];
-const NO_AR = ['edital', 'cobertura', 'acervo', 'provas'];
+const NO_AR = ['edital', 'cobertura', 'acervo', 'provas', 'producao'];
 const TELAS = {}, AO_ENTRAR = {}, ACOES = {}, SELOS = {}; // cada área registra a sua tela, a carga de dados, as ações e o selo do menu
 const TIPOS = ['Teoria', 'Letra de lei', 'Cálculo', 'Interpretação de texto'];
 const CURTO = { 'Língua Portuguesa': 'Português', 'Raciocínio Lógico-Matemático': 'Rac. Lógico', 'Ética e Cidadania': 'Ética', 'Língua Estrangeira (Inglês ou Espanhol)': 'Líng. Estrangeira', 'Legislação de Trânsito': 'Trânsito', 'Direito Administrativo': 'Administrativo', 'Direito Constitucional': 'Constitucional', 'Direito Penal': 'Penal', 'Direito Processual Penal': 'Proc. Penal', 'Legislação Especial': 'Leg. Especial', 'Direitos Humanos': 'Dir. Humanos' };
