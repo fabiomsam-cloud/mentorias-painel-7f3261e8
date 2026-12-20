@@ -310,7 +310,8 @@ async function inicio() {
   if (!podeVer(S.area)) S.area = NO_AR.find(podeVer) || S.area;
   if (podeVer('edital')) carregaRegistro();
   if (S.area !== 'edital' && podeVer(S.area) && AO_ENTRAR[S.area]) AO_ENTRAR[S.area]();
-  await carregaLinhas(S.ed.disciplinas[0].id);
+  if (podeVer('edital') && S.ed.disciplinas.length) await carregaLinhas(S.ed.disciplinas[0].id);
+  else render();
 }
 
 async function salvarLinha() {
