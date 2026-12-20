@@ -5,6 +5,7 @@ const CONFIG = {
   auth: 'https://pqvxoxxuzowvzpeuonsq.supabase.co/auth/v1',
   apikey: 'sb_publishable_ewXiMi_WH97zGGRM8rOy5Q_3Bj_kQSG', // chave pública do projeto: sozinha não abre nenhuma tabela
   mentoria: 'elite-prf',
+  publicado: 'https://fabiomsam-cloud.github.io/mentorias-painel-7f3261e8/',
 };
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 // No computador de desenvolvimento a página só fala com o servidor local, que repassa os pedidos.
@@ -78,7 +79,9 @@ const AREAS = [['geral', 'Visão geral', ''],
   ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'],
   ['simulados', 'Simulados', 'Alunos'], ['alunos', 'Alunos', 'Alunos'], ['comunidade', 'Comunidade', 'Alunos'], ['anne', 'Anne', 'Alunos'],
   ['mentorias', 'Mentorias', 'Negócio'], ['comercial', 'Comercial', 'Negócio'], ['marketing', 'Marketing', 'Negócio'], ['equipe', 'Equipe', 'Negócio']];
-const NO_AR = ['edital', 'cobertura', 'acervo', 'provas', 'producao'];
+const NO_AR = ['edital', 'cobertura', 'acervo', 'provas', 'producao', 'equipe'];
+// Quem vê cada área que já está no ar. Cada pessoa vê só as áreas do seu perfil.
+const QUEM_VE = { edital: ['administrador', 'pedagogico'], cobertura: ['administrador', 'pedagogico'], acervo: ['administrador', 'pedagogico'], provas: ['administrador', 'pedagogico', 'revisor'], producao: ['administrador', 'pedagogico', 'revisor'], equipe: ['administrador'] };
 const TELAS = {}, AO_ENTRAR = {}, ACOES = {}, SELOS = {}; // cada área registra a sua tela, a carga de dados, as ações e o selo do menu
 const TIPOS = ['Teoria', 'Letra de lei', 'Cálculo', 'Interpretação de texto'];
 const CURTO = { 'Língua Portuguesa': 'Português', 'Raciocínio Lógico-Matemático': 'Rac. Lógico', 'Ética e Cidadania': 'Ética', 'Língua Estrangeira (Inglês ou Espanhol)': 'Líng. Estrangeira', 'Legislação de Trânsito': 'Trânsito', 'Direito Administrativo': 'Administrativo', 'Direito Constitucional': 'Constitucional', 'Direito Penal': 'Penal', 'Direito Processual Penal': 'Proc. Penal', 'Legislação Especial': 'Leg. Especial', 'Direitos Humanos': 'Dir. Humanos' };
@@ -98,6 +101,7 @@ const eu = () => (S.ed && S.ed.eu) || { nome: '', perfis: [], modo: '' };
 const podeEscrever = () => eu().perfis.some(p => p === 'administrador' || p === 'pedagogico');
 const podeConferir = () => podeEscrever() && eu().modo === 'login';
 const discAtual = () => S.ed.disciplinas.find(d => d.id === S.disc);
+const podeVer = a => !QUEM_VE[a] || eu().perfis.some(p => QUEM_VE[a].includes(p));
 
 let relogio;
 function torrada(t) { const e = document.getElementById('torrada'); e.textContent = t; e.hidden = false; clearTimeout(relogio); relogio = setTimeout(() => { e.hidden = true; }, 3800); }
@@ -106,7 +110,7 @@ function torrada(t) { const e = document.getElementById('torrada'); e.textConten
 function moldura() {
   let g = '';
   const falta = S.ed ? S.ed.disciplinas.reduce((s, d) => s + d.linhas - d.conferidas, 0) : 0;
-  document.getElementById('nav').innerHTML = AREAS.map(a => {
+  document.getElementById('nav').innerHTML = AREAS.filter(a => !S.ed || !NO_AR.includes(a[0]) || podeVer(a[0])).map(a => {
     const t = a[2] && a[2] !== g ? `<span class="grp">${a[2]}</span>` : ''; g = a[2];
     const vivo = NO_AR.includes(a[0]);
     const selo = a[0] === 'edital' ? falta : (S.ed && SELOS[a[0]] ? SELOS[a[0]]() : 0);
@@ -278,6 +282,7 @@ function render(manter) {
   else if (S.tela === 'convite') app.innerHTML = telaConvite();
   else if (S.erro) app.innerHTML = `<section class="cartao"><h2>Não deu para abrir o painel</h2><p>${esc(S.erro)}</p><div><button class="botao pet" data-ac="recarregar">Tentar de novo</button></div></section>`;
   else if (!S.ed) app.innerHTML = '<p class="espera">Carregando o edital…</p>';
+  else if (!podeVer(S.area)) app.innerHTML = '<section class="cartao"><h2>Seu perfil ainda não tem área no ar</h2><p class="suave">As áreas do seu perfil ainda estão em construção. Quando a primeira entrar no ar, ela aparece no menu ao lado.</p></section>';
   else app.innerHTML = (TELAS[S.area] || telaEdital)();
   if (manter) window.scrollTo(0, y);
   if (S.tela !== 'app') { const c = app.querySelector('input'); if (c) c.focus(); }
@@ -302,8 +307,9 @@ async function inicio() {
   S.tela = 'app'; render();
   try { S.ed = await api('edital', { mentoria: CONFIG.mentoria }); }
   catch (e) { if (S.tela === 'app') { S.erro = e.message; render(); } return; }
-  carregaRegistro();
-  if (S.area !== 'edital' && AO_ENTRAR[S.area]) AO_ENTRAR[S.area]();
+  if (!podeVer(S.area)) S.area = NO_AR.find(podeVer) || S.area;
+  if (podeVer('edital')) carregaRegistro();
+  if (S.area !== 'edital' && podeVer(S.area) && AO_ENTRAR[S.area]) AO_ENTRAR[S.area]();
   await carregaLinhas(S.ed.disciplinas[0].id);
 }
 
@@ -379,7 +385,7 @@ document.addEventListener('click', e => {
   else if (ac === 'renomear') { const g = grupos(S.linhas[S.disc] || [])[+v]; if (g) abreFolha({ tipo: 'assunto', cod: g.cod, nome: g.nome, total: g.l.length }); }
   else if (ac === 'salvar-linha') salvarLinha();
   else if (ac === 'salvar-assunto') salvarAssunto();
-  else if (ac === 'area') { if (!S.ed || S.tela !== 'app' || v === S.area) return; S.area = v; try { history.replaceState(null, '', location.pathname + location.search + '#' + v); } catch (x) {} fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); }
+  else if (ac === 'area') { if (!S.ed || S.tela !== 'app' || v === S.area || !podeVer(v)) return; S.area = v; try { history.replaceState(null, '', location.pathname + location.search + '#' + v); } catch (x) {} fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); }
   else if (ACOES[ac]) ACOES[ac](v, b, e);
 });
 document.addEventListener('submit', e => {
@@ -389,6 +395,6 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => { if (e.target.id === 'busca') { S.busca = e.target.value; redesenhaLista(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.folha) fechaFolha(); });
 // Endereço com a área (#provas, #acervo, #cobertura) aberto ou trocado com a página já carregada.
-window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (NO_AR.includes(v) && v !== S.area && S.ed && S.tela === 'app') { S.area = v; fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); } });
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (NO_AR.includes(v) && v !== S.area && S.ed && S.tela === 'app' && podeVer(v)) { S.area = v; fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); } });
 
 inicio();
