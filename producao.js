@@ -52,7 +52,7 @@
     const pedidos = cols[0].filter(a => a.pedido).length;
     return topo + `
       <section class="cartao"><div class="meds"><div class="dest"><b class="num">${cols[3].length} de ${A.length}</b><span>assuntos com o pacote completo e aprovado</span></div><div class="${pedidos ? 'al' : ''}"><b class="num">${pedidos}</b><span>${pedidos === 1 ? 'pedido à IA esperando' : 'pedidos à IA esperando'} a geração</span></div><div><b class="num">${cols[1].length + cols[2].length}</b><span>gerados, à espera do envio ou em revisão</span></div><div><b class="num">${cols[0].length - pedidos}</b><span>ainda sem pedido</span></div></div>
-        <p class="nota"><b>Geração pela IA.</b> Nesta versão a geração ainda não começa sozinha. O botão Pedir à IA registra o pedido, e o pacote é gerado a pedido e entra na coluna seguinte. A aula em blocos entra nesta fila numa próxima etapa, junto com a tela da aula.</p></section>
+        <p class="nota"><b>Geração pela IA.</b> Nesta versão a geração ainda não começa sozinha. O botão Pedir à IA registra o pedido, e o pacote é gerado a pedido e entra na coluna seguinte. A aula em blocos tem a própria fila, na aba Aula em blocos.</p></section>
       <section class="cartao">
         <div class="etapas">${ETAPAS.map((e, k) => { const mostra = R.tudo[k] ? cols[k] : cols[k].slice(0, 8);
           return `<div class="col"><div class="linha"><h3>${e}</h3><small class="num">${cols[k].length}</small></div>${mostra.map(cartao).join('') || '<small style="padding:4px">Nada nesta etapa.</small>'}${cols[k].length > 8 ? `<button class="sair" style="margin:0 4px" data-ac="pr-tudo" data-v="${k}">${R.tudo[k] ? 'mostrar só os 8 primeiros' : 'ver os outros ' + (cols[k].length - 8) + ', na mesma ordem'}</button>` : ''}</div>`; }).join('')}</div>

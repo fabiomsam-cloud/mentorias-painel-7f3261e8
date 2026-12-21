@@ -261,3 +261,25 @@ a.botao { text-decoration: none; }
 /* Área Simulados: medidores dentro de cartão estreito e no resultado. */
 .meds.dois-m { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .meds.tres-m { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Produção, aba Aula em blocos: a ficha da aula na folha de revisão */
+.au-fo { gap: 14px; }
+.au-b { display: flex; flex-direction: column; gap: 9px; padding: 14px 0; font-size: 14.5px; line-height: 1.55; }
+.au-b h3 { font: 800 17px/1.25 var(--titulo); letter-spacing: -.01em; }
+.au-r { font: 700 10.5px/1.2 var(--titulo); letter-spacing: .08em; text-transform: uppercase; color: var(--azul-forte); }
+.au-b p mark, .au-lei mark { background: var(--laranja-fraco); color: inherit; padding: 0 2px; border-radius: 3px; }
+.au-oj { background: var(--azul-fraco); border-left: 3px solid var(--azul); border-radius: 0 8px 8px 0; padding: 8px 11px; font-size: 13.5px; }
+.au-ct { background: var(--fundo); border: 1px dashed var(--borda); border-radius: 8px; padding: 8px 11px; font-size: 13.5px; }
+.au-lei { border: 1px solid var(--linha); border-left: 4px solid var(--petroleo); border-radius: 0 10px 10px 0; background: var(--fundo); padding: 11px 13px; display: flex; flex-direction: column; gap: 6px; }
+.au-lei p { font-style: italic; }
+.au-lei mark.g2 { background: #FFDFA6; }
+.au-lei mark.g3 { background: #FFC56B; font-weight: 700; }
+.au-peca { border: 1px solid var(--linha); border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 8px; }
+.au-t { font-size: 13px; }
+.au-t th { font: 700 10.5px/1.3 var(--titulo); letter-spacing: .05em; text-transform: uppercase; color: var(--suave); }
+.au-t b.sim { color: var(--certo); }
+.au-t b.nao { color: var(--erro); }
+.au-mm, .au-mm ul { list-style: none; padding-left: 16px; display: grid; gap: 5px; font-size: 13.5px; }
+.au-mm { padding-left: 0; }
+.au-mm ul { border-left: 2px solid var(--linha); margin-top: 5px; }
+.au-ed { gap: 10px; }

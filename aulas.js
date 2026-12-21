@@ -1,0 +1,184 @@
+// Painel das mentorias Elite, área Produção, aba Aula em blocos: a ficha da aula de cada assunto, da geração à publicação.
+// Carregado depois de producao.js. Usa as ferramentas de painel.js (api, esc, plural, torrada, render, eu, S, CURTO, CONFIG, TELAS, AO_ENTRAR, ACOES, SELOS, quando).
+(function () {
+  const U = { aba: 'pacote', dados: null, erro: '', registro: [], aberto: null, ficha: null, editando: null, devolvendo: false, ocupado: false, tudo: {} };
+  const MENT = (LOCAL && new URLSearchParams(location.search).get('mentoria')) || CONFIG.mentoria;
+  const uapi = (acao, dados) => api(acao, Object.assign({ mentoria: MENT }, dados || {}), 'aulas');
+  const ETAPAS = ['A gerar', 'Gerada pela IA', 'Em revisão', 'No ar'];
+  const MOLDE = { explicacao: 'Explicação', simulador: 'Simulador', classifique: 'Classifique', linha_do_tempo: 'Linha do tempo', tabela_de_numeros: 'Tabela de números', pegadinha_da_banca: 'Pegadinha da banca', resumo: 'Resumo' };
+  const TAMANHO = { completa: 'Aula completa', padrao: 'Aula padrão', letra_de_lei: 'Letra de lei' };
+  const FAIXA = [['Baixa', ''], ['Média', 'a'], ['Alta', 'l'], ['Muito alta', 'f']];
+  const INCID = [null, 'Baixa', 'Média', 'Alta', 'Muito alta'];
+  const organiza = () => eu().perfis.some(p => p === 'administrador' || p === 'pedagogico');
+  const revisa = () => eu().modo === 'login' && eu().perfis.some(p => ['administrador', 'pedagogico', 'revisor'].includes(p));
+  const naTela = () => S.area === 'producao' && U.aba === 'aulas';
+  const redesenha = () => { if (S.area === 'producao') render(true); };
+  const nome = a => `${esc(CURTO[a.disciplina] || a.disciplina)} · ${a.cod && !a.desdobramento ? esc(a.cod) + '. ' : ''}${esc(a.nome)}`;
+  const CE = v => v ? 'Certo' : 'Errado';
+
+  // Em que etapa o assunto está: a aula em preparo manda; sem ela, vale a que está no ar.
+  const etapa = a => a.rascunho ? (a.rascunho.situacao === 'em_revisao' ? 2 : 1) : a.publicada ? 3 : 0;
+  function calculaFaixas() {
+    const caiu = U.dados.assuntos.filter(a => a.caiu > 0).sort((x, y) => y.caiu - x.caiu);
+    U.faixa = {}; caiu.forEach((a, i) => { U.faixa[a.id] = 3 - Math.min(3, Math.floor(i / caiu.length * 4)); });
+  }
+  // Ordem da fila: quem já tem pedido, depois o que mais cai, depois quem ainda não tem explicação nenhuma, depois a ordem do edital.
+  const ordem = (x, y) => ((!!y.pedido) - (!!x.pedido)) || (y.caiu - x.caiu) || ((x.videos > 0) - (y.videos > 0)) || (x.disciplina_ordem - y.disciplina_ordem) || (x.ordem - y.ordem);
+
+  async function carrega() {
+    try { U.dados = await uapi('fila'); U.erro = ''; calculaFaixas(); } catch (e) { U.erro = e.message; }
+    uapi('registro').then(r => { U.registro = r.registro; redesenha(); }, () => {});
+    redesenha();
+  }
+
+  function cartao(a) {
+    const et = etapa(a), f = U.faixa[a.id], p = a.pedido, r = a.rascunho, pub = a.publicada;
+    const botao = et === 0
+      ? (p ? `<span class="chip a" style="white-space:normal;line-height:1.35">pedido feito${p.pedido_por ? ' por ' + esc(p.pedido_por) : ''}</span>${organiza() ? `<button class="sair" style="margin:0" data-ac="au-cancelar" data-v="${a.id}">cancelar</button>` : ''}` : (organiza() ? `<button class="botao sec mini" data-ac="au-pedir" data-v="${a.id}">Pedir à IA</button>` : ''))
+      : et === 1 ? `<button class="botao sec mini" data-ac="au-abrir" data-v="${r.id}">Ver a aula</button>${organiza() ? `<button class="botao sec mini" data-ac="au-enviar" data-v="${r.id}">Enviar ao revisor</button>` : ''}`
+      : et === 2 ? `<button class="botao mini" data-ac="au-abrir" data-v="${r.id}">${revisa() ? 'Revisar' : 'Ver a aula'}</button>`
+      : `<button class="botao sec mini" data-ac="au-abrir" data-v="${pub.id}">Ver a aula</button>`;
+    const texto = et === 0 ? (p ? 'Esperando a geração.' : a.videos > 0 ? 'Hoje o aluno estuda este assunto pela videoaula.' : 'Sem aula e sem videoaula: o assunto está fora do plano.')
+      : et === 3 ? `${plural(pub.blocos, 'bloco', 'blocos')} · ${pub.min} min · versão ${pub.versao}${pub.iniciaram ? ` · ${plural(pub.concluiram, 'aluno concluiu', 'alunos concluíram')} de ${pub.iniciaram}` : ''}`
+      : `${plural(r.blocos, 'bloco', 'blocos')} · ${r.min} min · versão ${r.versao}${pub ? '. A versão anterior segue no ar.' : ''}${et === 1 && p && p.observacao ? '. Devolvida pelo revisor.' : ''}`;
+    return `<div class="pc"><b>${nome(a)}</b>
+      <span class="linha" style="justify-content:flex-start">${f != null ? `<span class="chip ${FAIXA[f][1]}">${FAIXA[f][0]}</span>` : ''}<span class="chip ${pub ? 'v' : a.videos > 0 ? '' : 'l'}">${pub ? 'aula no ar' : a.videos > 0 ? 'só vídeo' : 'sem explicação'}</span></span>
+      <small>${texto}</small>
+      <span class="linha" style="justify-content:flex-start;flex-wrap:wrap">${botao}</span></div>`;
+  }
+
+  function telaAulas() {
+    const topo = `<div class="topo"><div><div class="rot">Produção</div><h1>A aula em blocos de cada assunto</h1><p>Uma ficha por assunto. Dela saem os blocos, as perguntas de fecho, os cartões, o mapa mental e a apostila em PDF. Quando a aula entra no ar, ela vira a tarefa da missão do aluno e a videoaula passa para a porta ao lado.</p></div></div>`;
+    if (U.erro) return topo + `<section class="cartao"><h2>Não deu para carregar a fila</h2><p>${esc(U.erro)}</p><div><button class="botao pet" data-ac="au-recarregar">Tentar de novo</button></div></section>`;
+    if (!U.dados) return topo + '<p class="espera">Carregando a fila…</p>';
+    const A = U.dados.assuntos.slice().sort(ordem), cols = ETAPAS.map((e, k) => A.filter(a => etapa(a) === k));
+    const pedidos = cols[0].filter(a => a.pedido).length, noAr = A.filter(a => a.publicada).length;
+    return topo + `
+      <section class="cartao"><div class="meds"><div class="dest"><b class="num">${noAr} de ${A.length}</b><span>assuntos com aula em blocos no ar</span></div><div class="${pedidos ? 'al' : ''}"><b class="num">${pedidos}</b><span>${pedidos === 1 ? 'pedido à IA esperando' : 'pedidos à IA esperando'} a geração</span></div><div><b class="num">${cols[1].length + cols[2].length}</b><span>geradas, à espera do envio ou em revisão</span></div><div><b class="num">${A.filter(a => !a.publicada && !a.rascunho && a.videos > 0).length}</b><span>assuntos hoje só com videoaula</span></div></div>
+        <p class="nota"><b>Geração pela IA.</b> Nesta versão a geração ainda não começa sozinha. O botão Pedir à IA registra o pedido, e a aula é escrita a pedido, a partir do edital e do texto da lei, e entra na coluna seguinte. Nada vai para o aluno sem a aprovação de uma pessoa, com o nome dela.</p></section>
+      <section class="cartao">
+        <div class="etapas">${ETAPAS.map((e, k) => { const mostra = U.tudo[k] ? cols[k] : cols[k].slice(0, 8);
+          return `<div class="col"><div class="linha"><h3>${e}</h3><small class="num">${cols[k].length}</small></div>${mostra.map(cartao).join('') || '<small style="padding:4px">Nada nesta etapa.</small>'}${cols[k].length > 8 ? `<button class="sair" style="margin:0 4px" data-ac="au-tudo" data-v="${k}">${U.tudo[k] ? 'mostrar só os 8 primeiros' : 'ver os outros ' + (cols[k].length - 8) + ', na mesma ordem'}</button>` : ''}</div>`; }).join('')}</div>
+      </section>
+      <section class="cartao"><div class="linha"><h2>Últimas ações nas aulas</h2><small class="suave">Pedidos, aulas recebidas, edições e publicações ficam registrados.</small></div>${registroHtml()}</section>`;
+  }
+
+  function registroHtml() {
+    if (!U.registro.length) return '<p class="suave">Nenhuma ação nas aulas ainda.</p>';
+    const N = { 'pedir a aula em blocos': 'Pedido de aula', 'cancelar o pedido da aula': 'Pedido cancelado', 'receber a aula gerada': 'Aula gerada recebida', 'enviar a aula ao revisor': 'Enviada ao revisor', 'devolver a aula para ajuste': 'Devolvida para ajuste',
+      'publicar a aula': 'Aula publicada', 'tirar a aula do ar': 'Aula tirada do ar', 'abrir versão nova da aula': 'Versão nova aberta', 'descartar a aula em preparo': 'Aula em preparo descartada', 'editar bloco da aula': 'Bloco editado' };
+    return `<div class="reg">${U.registro.map(r => { const d = r.depois || {};
+      const extra = [d.versao ? 'versão ' + d.versao : '', d.bloco ? 'bloco ' + d.bloco : '', d.blocos ? plural(d.blocos, 'bloco', 'blocos') : ''].filter(Boolean).join(', ');
+      return `<div>${esc(N[r.acao] || r.acao)}: ${esc(d.assunto)}${extra ? ' (' + esc(extra) + ')' : ''}${d.observacao ? `<br><span class="suave">${esc(d.observacao)}</span>` : ''}<small>${esc(quando(r.criado_em))} · ${esc(String(r.autor).replace('chave:', 'chave da equipe, '))}</small></div>`; }).join('')}</div>`;
+  }
+
+  // ---------- Folha: a ficha da aula, bloco a bloco
+  const trocaHtml = t => t ? `<br><small><b>Palavra trocada.</b> Na lei: ${esc(t.na_lei)} · No item: ${esc(t.no_item)} · ${esc(t.fonte)}</small>` : '';
+  const pergHtml = (rot, q) => `<p><b>${rot}.</b> ${esc(q.enunciado)}<br><small><b>Gabarito: ${CE(q.gabarito_certo)}.</b> ${esc(q.comentario)}</small>${trocaHtml(q.troca)}</p>`;
+  function pecaHtml(b) {
+    const p = b.peca; if (!p) return '';
+    let t = '';
+    if (b.molde === 'simulador') t = `<table class="au-t"><tr><th>${esc(p.rotulo_linhas)}</th>${p.colunas.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${p.linhas.map((l, i) => `<tr><td>${esc(l)}</td>${p.colunas.map((c, j) => `<td><b class="${p.celulas[i][j].ok ? 'sim' : 'nao'}">${esc(p.celulas[i][j].ok ? p.sim : p.nao)}</b><br>${esc(p.celulas[i][j].texto)}</td>`).join('')}</tr>`).join('')}</table>${p.missao ? `<small><b>Antes de achar.</b> ${esc(p.missao)} <b>Ao achar.</b> ${esc(p.achou)}</small>` : ''}`;
+    else if (b.molde === 'classifique') t = `<table class="au-t"><tr><th>Item</th><th>Resposta</th><th>Por quê</th></tr>${p.itens.map(x => `<tr><td>${esc(x.texto)}</td><td><b class="${x.certo ? 'sim' : 'nao'}">${esc(x.certo ? p.sim : p.nao)}</b></td><td>${esc(x.porque)}</td></tr>`).join('')}</table>`;
+    else if (b.molde === 'linha_do_tempo') t = `<table class="au-t"><tr><th>${esc(p.eixo)}</th>${p.criterios.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${p.marcos.map(m => `<tr><td>${esc(m.quando)}</td>${m.leituras.map((x, i) => `<td>${m.alerta[i] ? `<b class="nao">${esc(x)}</b>` : esc(x)}</td>`).join('')}</tr>`).join('')}</table>${p.missao ? `<small><b>Antes de achar.</b> ${esc(p.missao)} <b>Ao achar.</b> ${esc(p.achou)}</small>` : ''}`;
+    else if (b.molde === 'tabela_de_numeros') t = `<table class="au-t"><tr><th>Situação</th><th>Número</th><th>Como contar</th><th>Onde está</th><th>Incidência</th></tr>${p.linhas.map(x => `<tr><td>${esc(x.situacao)}</td><td><b>${esc(x.numero)}</b></td><td>${esc(x.como || '')}</td><td>${esc(x.onde || '')}</td><td>${x.incidencia ? INCID[x.incidencia] : ''}</td></tr>`).join('')}</table>${p.itens.map((q, k) => pergHtml('Item ' + (k + 1), q)).join('')}`;
+    return `<div class="au-peca"><small class="au-r">Peça de explorar</small>${t}</div>`;
+  }
+  const leiHtml = l => l ? `<div class="au-lei"><small class="au-r">${esc(l.fonte)}</small><p>${l.trechos.map((x, k) => (k && !/^[,.;:!?)]/.test(typeof x === 'string' ? x : x.grifo) ? ' ' : '') + (typeof x === 'string' ? esc(x) : `<mark class="g${x.forca}" title="${esc(x.como || '')}">${esc(x.grifo)}</mark>`)).join('')}</p>${l.trechos.filter(x => x.como).map(x => `<small><b>${esc(x.grifo)}:</b> ${esc(x.como)}</small>`).join('<br>')}</div>` : '';
+  const noHtml = n => `<li>${esc(n.t)}${n.s ? ` <small>${esc(n.s)}</small>` : ''}${n.bloco ? ` <span class="chip">abre no bloco ${n.bloco}</span>` : ''}${n.f && n.f.length ? `<ul>${n.f.map(noHtml).join('')}</ul>` : ''}</li>`;
+
+  function blocoHtml(b, k, pode) {
+    if (U.editando === b.id) {
+      const ta = (id, v, rows, max) => `<textarea id="${id}" rows="${rows}" maxlength="${max}">${esc(v || '')}</textarea>`;
+      const perg = (pre, rot, q) => `<label class="campo">${rot}: enunciado${ta(pre + '-e', q.enunciado, 3, 1200)}</label><label class="campo">Gabarito<select id="${pre}-g"><option value="C" ${q.gabarito_certo ? 'selected' : ''}>Certo</option><option value="E" ${q.gabarito_certo ? '' : 'selected'}>Errado</option></select></label><label class="campo">Comentário${ta(pre + '-c', q.comentario, 2, 2000)}</label>`;
+      return `<div class="sub au-b au-ed"><small class="au-r">Bloco ${k + 1} · ${MOLDE[b.molde]}</small>
+        <label class="campo">Título<input id="be-t" maxlength="160" value="${esc(b.titulo)}"></label><label class="campo">Minutos<input id="be-m" type="number" min="1" max="15" value="${b.min}"></label>
+        ${b.paragrafos.map((p, j) => `<label class="campo">Parágrafo ${j + 1}${ta('be-p' + j, p.texto, 4, 1200)}</label><label class="campo">De outro jeito${j ? ' (opcional)' : ''}${ta('be-o' + j, p.outro_jeito, 3, 1200)}</label><label class="campo">Na apostila, se o texto for diferente (opcional)${ta('be-a' + j, p.apostila, 2, 1200)}</label><label class="campo">Cartão${j ? ' (opcional)' : ''}: frente${ta('be-f' + j, p.cartao && p.cartao.frente, 2, 800)}</label><label class="campo">Cartão: verso${ta('be-v' + j, p.cartao && p.cartao.verso, 2, 1500)}</label>`).join('')}
+        ${perg('be-q1', 'Pergunta de fecho', b.pergunta)}${perg('be-q2', 'Segunda pergunta', b.segunda)}
+        <small class="suave">Negrito, itálico e grifo no texto: &lt;b&gt;, &lt;i&gt; e &lt;mark&gt;. A lei grifada, a peça de explorar e o mapa mudam pela ficha da aula.</small>
+        <p class="erro-f" id="be-erro" role="alert"></p><span class="linha" style="justify-content:flex-start;margin-top:8px"><button class="botao pet mini" data-ac="au-salvar" data-v="${b.id}">Salvar o bloco</button><button class="botao sec mini" data-ac="au-desistir">Cancelar</button></span></div>`;
+    }
+    return `<div class="sub au-b"><div class="linha"><small class="au-r">Bloco ${k + 1} · ${MOLDE[b.molde]} · ${b.min} min</small>${pode && !U.editando ? `<button class="botao sec mini" data-ac="au-editar" data-v="${b.id}">Editar o texto</button>` : ''}</div>
+      <h3>${esc(b.titulo)}</h3>
+      ${b.paragrafos.map(p => `<p>${p.texto}</p>${p.outro_jeito ? `<p class="au-oj"><b>De outro jeito.</b> ${p.outro_jeito}</p>` : ''}${p.apostila ? `<p class="au-oj"><b>Na apostila.</b> ${p.apostila}</p>` : ''}${p.cartao ? `<p class="au-ct"><b>Cartão.</b> ${esc(p.cartao.frente)} <b>→</b> ${esc(p.cartao.verso)}</p>` : ''}`).join('')}
+      ${leiHtml(b.lei)}${pecaHtml(b)}
+      ${pergHtml('Pergunta de fecho', b.pergunta)}${pergHtml('Segunda pergunta, para quem errar', b.segunda)}</div>`;
+  }
+  function folhaHtml() {
+    const x = U.ficha;
+    if (!x) return `<div class="veu" data-ac="fecha"><div class="folha" role="dialog" aria-label="Aula" style="width:min(100%,760px)"><p class="espera">Abrindo a aula…</p></div></div>`;
+    const a = x.aula, f = x.ficha, sit = a.situacao, ass = U.dados && U.dados.assuntos.find(s => s.id === a.assunto_id), obs = ass && ass.pedido && ass.pedido.observacao;
+    const pode = revisa() && (sit === 'rascunho' || sit === 'em_revisao'), min = f.blocos.reduce((s, b) => s + b.min, 0);
+    const chip = { rascunho: ['Gerada pela IA', ''], em_revisao: ['Em revisão', 'l'], publicada: ['No ar', 'v'], substituida: ['Fora do ar', 'e'] }[sit];
+    let pe = '';
+    if (!U.editando) {
+      if (sit === 'rascunho' && organiza()) pe = `<div class="linha"><button class="sair" style="margin:0" data-ac="au-descartar" data-v="${a.id}">descartar esta aula</button><button class="botao" data-ac="au-enviar" data-v="${a.id}">Enviar ao revisor</button></div>`;
+      else if (sit === 'em_revisao' && revisa()) pe = U.devolvendo
+        ? `<label class="campo">O que precisa mudar<textarea id="au-obs" rows="3" maxlength="1500"></textarea></label><p class="erro-f" id="au-obs-erro" role="alert"></p><div class="linha"><button class="botao sec mini" data-ac="au-nao-devolver">Cancelar</button><button class="botao pet mini" data-ac="au-devolver-ok" data-v="${a.id}">Devolver para ajuste</button></div>`
+        : `<div class="linha"><button class="botao sec mini" data-ac="au-devolver">Devolver para ajuste</button><button class="botao" data-ac="au-publicar" data-v="${a.id}">Aprovar e publicar</button></div>`;
+      else if (sit === 'publicada' && organiza()) pe = `<div class="linha"><button class="sair" style="margin:0" data-ac="au-retirar" data-v="${a.id}">tirar do ar</button><button class="botao sec mini" data-ac="au-nova" data-v="${a.assunto_id}">Abrir versão nova para corrigir</button></div>`;
+    }
+    return `<div class="veu" data-ac="fecha"><div class="folha au-fo" role="dialog" aria-label="Aula em blocos" style="width:min(100%,760px)">
+      <div class="linha" style="align-items:flex-start"><div><small>${esc(a.disciplina)} · ${esc(a.assunto)}</small><h2>${esc(f.titulo || a.assunto)}</h2>${f.fonte ? `<small>${esc(f.fonte)}</small>` : ''}</div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
+      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap"><span class="chip ${chip[1]}">${chip[0]}</span><span class="chip">versão ${a.versao}</span><span class="chip">${TAMANHO[f.tamanho]}</span><span class="chip">${plural(f.blocos.length, 'bloco', 'blocos')} · ${min} min</span>${a.revisada_por ? `<small class="suave">aprovada por ${esc(a.revisada_por)} em ${esc(quando(a.publicada_em))}</small>` : ''}</div>
+      ${obs && sit === 'rascunho' ? `<p class="nota"><b>Devolvida pelo revisor.</b> ${esc(obs)}</p>` : ''}
+      ${f.blocos.map((b, k) => blocoHtml(b, k, pode)).join('')}
+      <div class="sub au-b"><small class="au-r">Mapa mental</small><ul class="au-mm"><li><b>${esc(f.titulo || a.assunto)}</b><ul>${f.mapa.ramos.map(noHtml).join('')}</ul></li></ul>${f.lembrete ? `<p class="au-ct"><b>Para lembrar na prova.</b> ${esc(f.lembrete.frase)}${f.lembrete.nota ? ' · ' + esc(f.lembrete.nota) : ''}</p>` : ''}</div>
+      ${!revisa() && (sit === 'rascunho' || sit === 'em_revisao') ? '<p class="nota"><b>Revisão.</b> Editar, devolver e publicar ficam com o nome de quem revisou, então só aparecem para quem entra com o próprio login.</p>' : ''}
+      ${pe}</div></div>`;
+  }
+  function desenhaFolha() { const y = (document.querySelector('.folha') || {}).scrollTop || 0; document.getElementById('folha').innerHTML = U.aberto ? folhaHtml() : ''; const f = document.querySelector('.folha'); if (f) f.scrollTop = y; }
+  async function abre(id, forca) {
+    if (U.aberto !== id) { U.ficha = null; U.editando = null; U.devolvendo = false; }
+    U.aberto = id; S.folha = { tipo: 'aulas' }; desenhaFolha();
+    if (!U.ficha || forca) { try { const r = await uapi('aula', { aula_id: id }); if (U.aberto === id) U.ficha = r; } catch (e) { torrada(e.message); return; } }
+    if (U.aberto === id && S.folha) desenhaFolha();
+  }
+  function fecha() { U.aberto = null; U.ficha = null; U.editando = null; U.devolvendo = false; fechaFolha(); }
+
+  // A aba fica dentro da área Produção: o pacote do assunto de um lado, a aula em blocos do outro.
+  const telaPacote = TELAS.producao, entraPacote = AO_ENTRAR.producao, seloPacote = SELOS.producao;
+  TELAS.producao = () => `<div class="filtros" role="tablist" aria-label="O que produzir">${[['pacote', 'Pacote do assunto'], ['aulas', 'Aula em blocos']].map(x => `<button role="tab" data-ac="au-aba" data-v="${x[0]}" aria-pressed="${U.aba === x[0]}">${x[1]}</button>`).join('')}</div>` + (U.aba === 'aulas' ? telaAulas() : telaPacote());
+  AO_ENTRAR.producao = () => { entraPacote(); carrega(); };
+  SELOS.producao = () => (seloPacote ? seloPacote() : 0) + (U.dados ? U.dados.assuntos.filter(a => etapa(a) === 2).length : 0);
+
+  async function faz(acao, dados, msg, depois) {
+    if (U.ocupado) return null; U.ocupado = true; let r = null;
+    try { r = await uapi(acao, dados); if (msg) torrada(typeof msg === 'function' ? msg(r) : msg); } catch (e) { torrada(e.message); U.ocupado = false; return null; }
+    U.ocupado = false;
+    if (depois === 'fecha') fecha();
+    await carrega();
+    if (U.aberto && S.folha && depois !== 'fecha') await abre(U.aberto, true);
+    return r;
+  }
+  ACOES['au-aba'] = v => { U.aba = v; render(); };
+  ACOES['au-recarregar'] = () => { U.dados = null; U.erro = ''; render(); carrega(); };
+  ACOES['au-tudo'] = v => { U.tudo[v] = !U.tudo[v]; redesenha(); };
+  ACOES['au-pedir'] = v => faz('pedir', { assunto_id: v }, 'Pedido registrado.');
+  ACOES['au-cancelar'] = v => faz('cancelar-pedido', { assunto_id: v }, 'Pedido cancelado.');
+  ACOES['au-abrir'] = v => abre(v, true);
+  ACOES['au-enviar'] = v => faz('enviar-revisor', { aula_id: v }, 'Aula enviada ao revisor.');
+  ACOES['au-descartar'] = v => { if (confirm('Descartar esta aula em preparo? O texto dela é apagado. A aula que estiver no ar não muda.')) faz('descartar', { aula_id: v }, 'Aula em preparo descartada.', 'fecha'); };
+  ACOES['au-publicar'] = v => { if (confirm('Aprovar e publicar esta aula, com o seu nome? Ela passa a ser a tarefa da missão dos alunos neste assunto.')) faz('publicar', { aula_id: v }, r => r.substituiu ? 'Aula publicada. Ela entrou no lugar da versão anterior.' : 'Aula publicada. Ela já aparece para o aluno.'); };
+  ACOES['au-devolver'] = () => { U.devolvendo = true; desenhaFolha(); const c = document.getElementById('au-obs'); if (c) c.focus(); };
+  ACOES['au-nao-devolver'] = () => { U.devolvendo = false; desenhaFolha(); };
+  ACOES['au-devolver-ok'] = async v => {
+    const obs = document.getElementById('au-obs').value.trim();
+    if (!obs) { document.getElementById('au-obs-erro').textContent = 'Escreva o que precisa mudar na aula.'; return; }
+    U.devolvendo = false; await faz('devolver', { aula_id: v, observacao: obs }, 'Aula devolvida para ajuste.');
+  };
+  ACOES['au-retirar'] = v => { if (confirm('Tirar esta aula do ar? O assunto volta a depender da videoaula, e quem estava no meio da aula perde o lugar onde parou.')) faz('retirar', { aula_id: v }, 'Aula tirada do ar.', 'fecha'); };
+  ACOES['au-nova'] = async v => { const r = await faz('nova-versao', { assunto_id: v }, 'Versão nova aberta. A aula que está no ar não muda até a nova ser publicada.', 'fecha'); if (r && r.aula_id) abre(r.aula_id); };
+  ACOES['au-editar'] = v => { U.editando = v; desenhaFolha(); const c = document.getElementById('be-t'); if (c) c.focus(); };
+  ACOES['au-desistir'] = () => { U.editando = null; desenhaFolha(); };
+  ACOES['au-salvar'] = async v => {
+    if (U.ocupado) return;
+    const b = U.ficha.ficha.blocos.find(x => x.id === v), val = id => document.getElementById(id).value;
+    const perg = pre => ({ enunciado: val(pre + '-e'), gabarito_certo: val(pre + '-g') === 'C', comentario: val(pre + '-c') });
+    const campos = { titulo: val('be-t'), min: parseInt(val('be-m'), 10), pergunta: perg('be-q1'), segunda: perg('be-q2'),
+      paragrafos: b.paragrafos.map((p, j) => ({ texto: val('be-p' + j), outro_jeito: val('be-o' + j), apostila: val('be-a' + j), cartao: { frente: val('be-f' + j), verso: val('be-v' + j) } })) };
+    U.ocupado = true;
+    try { await uapi('bloco-editar', { bloco_id: v, campos }); U.editando = null; U.ocupado = false; torrada('Bloco salvo.'); await carrega(); await abre(U.aberto, true); }
+    catch (e) { U.ocupado = false; const el = document.getElementById('be-erro'); if (el) el.textContent = e.message; }
+  };
+})();
