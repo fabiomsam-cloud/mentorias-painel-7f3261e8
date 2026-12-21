@@ -80,13 +80,13 @@
     }
     const texto = tipo === 'cartao' ? `<b>${esc(x.frente)}</b><br>${esc(x.verso)}` : `${esc(x.enunciado)}<br><small><b>Gabarito: ${CE(tipo === 'pergunta' ? x.gabarito_certo : x.gabarito)}</b>${x.comentario ? ' · ' + esc(x.comentario) : ''}</small>`;
     const acoes = rasc && revisa() ? `<button class="botao pet mini" data-ac="pr-aprovar" data-v="${tipo},${x.id}">Aprovar</button><button class="botao sec mini" data-ac="pr-editar" data-v="${tipo},${x.id}">Editar</button><button class="sair" data-ac="pr-retirar" data-v="${tipo},${x.id}">retirar</button>`
-      : rasc ? '<span class="chip">esperando revisão</span>' : `<span class="chip v">${x.origem === 'prova_real' ? 'de prova real' : 'aprovada'}</span>${x.conferida_por_nome ? `<small class="suave">por ${esc(x.conferida_por_nome)}</small>` : ''}`;
+      : rasc ? '<span class="chip">esperando revisão</span>' : `<span class="chip v">${x.origem === 'prova_real' ? 'de prova real' : x.da_aula ? 'da aula em blocos' : 'aprovada'}</span>${x.conferida_por_nome ? `<small class="suave">por ${esc(x.conferida_por_nome)}</small>` : ''}`;
     return `<div class="sub">${texto}<span class="linha" style="justify-content:flex-start;margin-top:6px">${acoes}</span></div>`;
   }
   function folhaHtml() {
     const a = R.dados.assuntos.find(x => x.id === R.aberto); if (!a) return '';
     const s = estado(a), m = R.dados.minimos, p = R.pecas[a.id];
-    const bloco = (titulo, tipo, lista, tem, min) => `<div><h3>${titulo} · ${tem} de ${min} ${tipo === 'cartao' ? 'aprovados' : 'aprovadas'}</h3>${lista.length ? lista.map(x => peca(tipo, x)).join('') : '<p class="suave">Nenhuma ainda.</p>'}</div>`;
+    const bloco = (titulo, tipo, lista, tem, min) => `<div><h3>${titulo} · ${tem} de ${min} ${tipo === 'cartao' ? 'aprovados' : 'aprovadas'}</h3>${lista.length ? lista.map(x => peca(tipo, x)).join('') : '<p class="suave">Nenhuma ainda.</p>'}${tipo === 'cartao' ? '<p class="suave"><small>Os cartões de uma aula em blocos entram nesta conta quando a aula é publicada, na aba Aula em blocos.</small></p>' : ''}</div>`;
     return `<div class="veu" data-ac="fecha"><div class="folha" role="dialog" aria-label="Peças do assunto" style="width:min(100%,560px)">
       <div class="linha" style="align-items:flex-start"><div><small>${esc(a.disciplina)}</small><h2>${a.cod && !a.desdobramento ? esc(a.cod) + '. ' : ''}${esc(a.nome)}</h2></div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
       <div class="linha" style="justify-content:flex-start"><span class="chip ${s.et === 3 ? 'v' : s.et === 2 ? 'l' : ''}">${ETAPAS[s.et]}</span>${s.rasc ? `<span class="chip">${plural(s.rasc, 'peça em rascunho', 'peças em rascunho')}</span>` : ''}</div>
