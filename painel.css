@@ -287,3 +287,15 @@ a.botao { text-decoration: none; }
 /* Área Anne: listas recolhidas do que já foi tratado. */
 .cartao details { margin-top: 12px; border-top: 1px solid var(--linha); padding-top: 10px; }
 .cartao details summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--suave); }
+
+/* Visão geral e Mentorias. */
+.alerta { display: grid; grid-template-columns: minmax(48px, auto) 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 0; border-top: 1px solid var(--linha); font-size: 14.5px; }
+.alerta:first-of-type { border-top: 0; }
+.alerta b { font-size: 20px; font-family: var(--titulo); color: var(--petroleo); }
+.alerta:hover span:not(.chip) { text-decoration: underline; }
+.ck { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
+.ck div { display: flex; gap: 9px; align-items: center; color: var(--suave); }
+.ck div.s { color: var(--texto); }
+.ck i { width: 18px; height: 18px; flex: none; border-radius: 5px; border: 1.5px solid var(--borda); display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; }
+.ck div.s i { background: var(--certo); border-color: var(--certo); color: #fff; }
+.cartao h3 { margin-top: 14px; }

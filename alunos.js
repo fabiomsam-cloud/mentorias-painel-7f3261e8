@@ -96,6 +96,7 @@
         <div><b>Acesso</b><span>${esc(acesso(a))}${a.ja_entrou ? '' : ' · ainda não entrou no aplicativo'}</span></div>
         <div><b>Pagamento</b><span>${esc(pagamento(a, f))}</span></div>
         <div><b>Contato</b><span>${esc(a.email || '')}${a.whatsapp ? ' · ' + esc(a.whatsapp) : ''}</span></div>
+        <div><b>Aparelhos</b><span>${!f ? '…' : !f.aparelhos.length ? 'Nenhum aparelho registrado' : esc(f.aparelhos.filter(x => x.conta).length + ' de ' + f.limite_aparelhos + ' em uso: ' + f.aparelhos.map(x => (x.nome || 'sem nome') + (x.conta ? '' : ' (parado há mais de 30 dias)')).join(' · '))}${f && f.aparelhos.length && age() ? ' <button class="sair" data-ac="al-aparelhos">liberar os aparelhos</button>' : ''}</span></div>
       </div>
       ${age() ? `<div class="linha" style="justify-content:flex-start">
           ${zap ? `<a class="botao mini" href="${esc(zap)}" target="_blank" rel="noopener">Chamar o aluno</a>` : ''}
@@ -210,6 +211,7 @@
     faz('situacao', { matricula_id: a.matricula_id, situacao: v }, v === 'ativa' ? 'Acesso religado.' : v === 'pausada' ? 'Acesso pausado.' : 'Acesso encerrado.');
   };
   ACOES['al-prazo-salvar'] = () => { const v = document.getElementById('al-prazo').value; if (!v) { const x = document.getElementById('f-erro'); if (x) x.textContent = 'Escolha a data ou use Deixar sem prazo.'; return; } faz('prazo', { matricula_id: A.aberto, acesso_ate: v }, 'Prazo de acesso salvo.'); };
+  ACOES['al-aparelhos'] = () => { if (confirm('Liberar os aparelhos deste aluno? Ele volta a poder entrar em qualquer aparelho, até o limite.')) faz('aparelhos-liberar', { matricula_id: A.aberto }, 'Aparelhos liberados.'); };
   ACOES['al-prazo-sem'] = () => faz('prazo', { matricula_id: A.aberto, acesso_ate: null }, 'O acesso ficou sem prazo.');
   ACOES['of-ativa'] = async v => {
     const [id, liga] = v.split(',');

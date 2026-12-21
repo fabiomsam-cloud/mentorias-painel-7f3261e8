@@ -79,9 +79,9 @@ const AREAS = [['geral', 'Visão geral', ''],
   ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'],
   ['simulados', 'Simulados', 'Alunos'], ['alunos', 'Alunos', 'Alunos'], ['comunidade', 'Comunidade', 'Alunos'], ['anne', 'Anne', 'Alunos'],
   ['mentorias', 'Mentorias', 'Negócio'], ['comercial', 'Comercial', 'Negócio'], ['marketing', 'Marketing', 'Negócio'], ['equipe', 'Equipe', 'Negócio']];
-const NO_AR = ['edital', 'cobertura', 'acervo', 'provas', 'producao', 'simulados', 'alunos', 'comunidade', 'anne', 'equipe'];
+const NO_AR = ['geral', 'edital', 'cobertura', 'acervo', 'provas', 'producao', 'simulados', 'alunos', 'comunidade', 'anne', 'mentorias', 'equipe'];
 // Quem vê cada área que já está no ar. Cada pessoa vê só as áreas do seu perfil.
-const QUEM_VE = { edital: ['administrador', 'pedagogico'], cobertura: ['administrador', 'pedagogico'], acervo: ['administrador', 'pedagogico'], provas: ['administrador', 'pedagogico', 'revisor'], producao: ['administrador', 'pedagogico', 'revisor'], simulados: ['administrador', 'pedagogico'], alunos: ['administrador', 'pedagogico', 'atendimento'], comunidade: ['administrador', 'pedagogico', 'atendimento'], anne: ['administrador', 'pedagogico', 'revisor', 'atendimento'], equipe: ['administrador'] };
+const QUEM_VE = { edital: ['administrador', 'pedagogico'], cobertura: ['administrador', 'pedagogico'], acervo: ['administrador', 'pedagogico'], provas: ['administrador', 'pedagogico', 'revisor'], producao: ['administrador', 'pedagogico', 'revisor'], simulados: ['administrador', 'pedagogico'], alunos: ['administrador', 'pedagogico', 'atendimento'], comunidade: ['administrador', 'pedagogico', 'atendimento'], anne: ['administrador', 'pedagogico', 'revisor', 'atendimento'], mentorias: ['administrador', 'pedagogico'], equipe: ['administrador'] };
 const TELAS = {}, AO_ENTRAR = {}, ACOES = {}, SELOS = {}; // cada área registra a sua tela, a carga de dados, as ações e o selo do menu
 const TIPOS = ['Teoria', 'Letra de lei', 'Cálculo', 'Interpretação de texto'];
 const CURTO = { 'Língua Portuguesa': 'Português', 'Raciocínio Lógico-Matemático': 'Rac. Lógico', 'Ética e Cidadania': 'Ética', 'Língua Estrangeira (Inglês ou Espanhol)': 'Líng. Estrangeira', 'Legislação de Trânsito': 'Trânsito', 'Direito Administrativo': 'Administrativo', 'Direito Constitucional': 'Constitucional', 'Direito Penal': 'Penal', 'Direito Processual Penal': 'Proc. Penal', 'Legislação Especial': 'Leg. Especial', 'Direitos Humanos': 'Dir. Humanos' };
@@ -90,7 +90,7 @@ const FORMATO = { certo_errado: 'Certo ou errado', multipla_escolha: 'Múltipla 
 const PERFIL = { administrador: 'Administrador', pedagogico: 'Pedagógico', revisor: 'Revisor', marketing: 'Marketing', comercial: 'Comercial', atendimento: 'Atendimento' };
 const CAMPO = { subitem: 'subitem', cod_subitem: 'código do subitem', lei_ligada: 'lei ligada', tipo: 'tipo', observacao: 'observação' };
 
-const S = { tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'edital', ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
+const S = { tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'geral', ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
