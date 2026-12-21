@@ -257,3 +257,7 @@ select.busca { max-width: 260px; font-size: 14px; }
 .sf.c { background: var(--borda); }
 a.botao { text-decoration: none; }
 .it.al .t .chip { margin-left: 4px; vertical-align: middle; }
+
+/* Área Simulados: medidores dentro de cartão estreito e no resultado. */
+.meds.dois-m { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.meds.tres-m { grid-template-columns: repeat(3, minmax(0, 1fr)); }
