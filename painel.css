@@ -283,3 +283,7 @@ a.botao { text-decoration: none; }
 .au-mm { padding-left: 0; }
 .au-mm ul { border-left: 2px solid var(--linha); margin-top: 5px; }
 .au-ed { gap: 10px; }
+
+/* Área Anne: listas recolhidas do que já foi tratado. */
+.cartao details { margin-top: 12px; border-top: 1px solid var(--linha); padding-top: 10px; }
+.cartao details summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--suave); }
