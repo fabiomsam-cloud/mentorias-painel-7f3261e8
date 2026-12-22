@@ -1,13 +1,14 @@
 // Painel das mentorias Elite, criar mentoria: o assistente em cinco passos, do edital à publicação.
 // A equipe envia o edital, confere e aprova. A plataforma lê o edital, divide em linhas e sugere o tema da biblioteca de cada assunto.
-// Carregado depois de geral.js. Usa as ferramentas de painel.js (api, esc, plural, torrada, render, eu, S, CONFIG, CURTO, FORMATO, TELAS, AO_ENTRAR, ACOES, trocaMentoria).
+// No painel geral, só dá o nome à mentoria nova. Dentro da mentoria, é a área Passos da criação.
+// Carregado depois de geral.js. Usa as ferramentas de painel.js (api, esc, plural, torrada, render, eu, S, CONFIG, NA_CASA, CURTO, FORMATO, TELAS, AO_ENTRAR, ACOES, trocaMentoria, recarregaEd).
 (function () {
   const C = { id: null, nova: false, e: null, erro: '', passo: 1, ocupado: '', prog: '', form: null, disc: null, grupos: {}, temas: null, carreiras: null, trocando: null, novo: null, colando: null };
   const mapi = (acao, dados) => api(acao, dados || {}, 'mentorias');
   const PASSOS = ['Edital', 'Biblioteca', 'Provas', 'Conteúdo', 'Publicar'];
   const CONF = { alta: ['confiança alta', 'v'], media: ['confiança média', 'l'], baixa: ['confiança baixa', 'e'] };
   const COBRE = { igual: 'O tema cobre o que o edital pede.', tema_maior: 'O tema cobre o que o edital pede e mais um pouco.', tema_menor: 'O tema cobre só uma parte do que o edital pede.' };
-  const naTela = () => S.area === 'mentorias' && (C.id || C.nova);
+  const naTela = () => NA_CASA ? (S.area === 'mentorias' && C.nova) : S.area === 'criacao';
   const redesenha = () => { if (naTela()) render(true); };
   const comLogin = () => eu().modo === 'login';
   const adm = () => comLogin() && eu().perfis.includes('administrador');
@@ -38,8 +39,7 @@
     try { C.grupos[id] = (await mapi('grupos', { disciplina_id: id })).grupos; } catch (x) { torrada(x.message); }
     redesenha();
   }
-  function abre(id) { C.id = id; C.nova = false; C.e = null; C.erro = ''; C.form = null; C.disc = null; C.grupos = {}; C.ocupado = ''; C.prog = ''; render(); carrega(); }
-  function fecha() { C.id = null; C.nova = false; C.e = null; C.form = null; render(); if (AO_ENTRAR.mentorias) AO_ENTRAR.mentorias(); }
+  function fecha() { C.nova = false; render(); }
 
   // ---------- O texto do edital: PDF lido no próprio navegador, arquivo de texto ou texto colado
   function pdfjs() {
@@ -88,8 +88,9 @@
       <p class="suave">Comece pelo nome. Órgão, cargo, banca e disciplinas vêm do edital, no passo seguinte.</p>
       <form data-form="cm-nova" novalidate>
         <label class="campo">Nome da mentoria<input id="cm-nome" maxlength="80" placeholder="Elite PC-MG Investigador" autocomplete="off"></label>
+      <p class="suave" style="font-size:13.5px">Ao criar, o painel já abre dentro dela, nos passos da criação.</p>
         <div class="campo">Carreira<small class="suave" style="font-weight:500">Os blocos de aula direcionados a esta carreira aparecem para os alunos desta mentoria. Sem carreira, eles veem só os blocos gerais. Dá para mudar depois.</small>
-          <div class="linha" style="justify-content:flex-start;flex-wrap:wrap;gap:8px 16px">${cs.length ? cs.map(c => `<label class="marca"><input type="checkbox" value="${c.id}"> ${esc(c.nome)}</label>`).join('') : '<small class="suave" style="font-weight:500">Nenhuma carreira criada ainda. Crie na área Mentorias.</small>'}</div></div>
+          <div class="linha" style="justify-content:flex-start;flex-wrap:wrap;gap:8px 16px">${cs.length ? cs.map(c => `<label class="marca"><input type="checkbox" value="${c.id}"> ${esc(c.nome)}</label>`).join('') : '<small class="suave" style="font-weight:500">Nenhuma carreira criada ainda. Crie em Carreiras, na lista de mentorias.</small>'}</div></div>
         <p class="erro-f" id="cm-erro" role="alert"></p>
         ${comLogin() ? `<div class="linha" style="justify-content:flex-start"><button class="botao pet" type="submit" ${C.ocupado ? 'disabled' : ''}>Criar e ir para o edital</button></div>` : '<p class="nota"><b>Login.</b> Criar mentoria fica com o nome de quem criou, então só aparece para quem entra com o próprio login.</p>'}
       </form></section>`;
@@ -228,20 +229,19 @@
   }
 
   function telaAssistente() {
-    const volta = '<button class="botao sec mini" data-ac="cm-fechar">← Mentorias</button>';
+    const volta = C.nova ? '<button class="botao sec mini" data-ac="cm-fechar">← Todas as mentorias</button>' : '';
     if (C.nova) return `<div class="topo"><div><div class="rot">Criar mentoria</div><h1>Mentoria nova</h1><p>Cinco passos: edital, biblioteca, provas, conteúdo e publicação. Você pode parar e voltar: tudo fica salvo.</p></div>${volta}</div>` + telaNova();
-    if (C.erro) return `<div class="topo"><div><div class="rot">Criar mentoria</div><h1>Não deu para abrir</h1></div>${volta}</div><section class="cartao"><p>${esc(C.erro)}</p><div><button class="botao pet" data-ac="cm-recarregar">Tentar de novo</button></div></section>`;
-    if (!C.e) return `<div class="topo"><div><div class="rot">Criar mentoria</div><h1>Abrindo…</h1></div>${volta}</div><p class="espera">Carregando…</p>`;
+    if (C.erro) return `<div class="topo"><div><div class="rot">Passos da criação</div><h1>Não deu para abrir</h1></div>${volta}</div><section class="cartao"><p>${esc(C.erro)}</p><div><button class="botao pet" data-ac="cm-recarregar">Tentar de novo</button></div></section>`;
+    if (!C.e) return `<div class="topo"><div><div class="rot">Passos da criação</div><h1>Do edital à publicação</h1></div>${volta}</div><p class="espera">Carregando…</p>`;
     const e = C.e, f = feitos(e);
     const corpo = [passoEdital, passoBiblioteca, passoProvas, passoConteudo, passoPublicar][C.passo - 1]();
-    return `<div class="topo"><div><div class="rot">Criar mentoria</div><h1>${esc(e.mentoria.nome)}</h1><p>Você pode parar e voltar: tudo fica salvo. A plataforma lê e sugere; nada vale sem a conferência de uma pessoa.</p></div>${volta}</div>
+    return `<div class="topo"><div><div class="rot">Passos da criação</div><h1>Do edital à publicação</h1><p>Você pode parar e voltar: tudo fica salvo. A plataforma lê e sugere; nada vale sem a conferência de uma pessoa.</p></div></div>
       <div class="cm-passos" role="tablist" aria-label="Passos da criação">${PASSOS.map((p, k) => `<button role="tab" data-ac="cm-passo" data-v="${k + 1}" aria-pressed="${C.passo === k + 1}" class="${f[k] ? 'ok' : ''}"><i>${f[k] ? '✓' : k + 1}</i>${p}</button>`).join('')}</div>${corpo}`;
   }
 
-  // A área Mentorias mostra a lista ou, com uma criação aberta, o assistente.
-  const telaLista = TELAS.mentorias, entraLista = AO_ENTRAR.mentorias;
-  TELAS.mentorias = () => naTela() ? telaAssistente() : telaLista();
-  AO_ENTRAR.mentorias = () => { if (naTela()) { if (C.id) carrega(true); } else entraLista(); };
+  // No painel geral, a área Mentorias mostra a lista ou o formulário da mentoria nova. Dentro da mentoria, os passos são uma área do menu.
+  if (NA_CASA) { const telaLista = TELAS.mentorias; TELAS.mentorias = () => C.nova ? telaAssistente() : telaLista(); }
+  else { TELAS.criacao = telaAssistente; AO_ENTRAR.criacao = () => { C.id = S.ed.edital.mentoria_id; carrega(!!C.e); }; }
 
   // ---------- Ações
   const grupoDe = k => (C.grupos[C.disc] || []).find(g => chaveDe(g) === k);
@@ -259,12 +259,11 @@
   async function precisaTemas() { if (!C.temas) { try { C.temas = (await mapi('temas')).temas; } catch (x) { torrada(x.message); C.temas = []; } } }
 
   ACOES['cm-nova'] = async () => { C.nova = true; C.id = null; C.e = null; render(); if (!C.carreiras) { try { C.carreiras = (await mapi('carreiras')).carreiras; } catch (x) { C.carreiras = []; } redesenha(); } };
-  ACOES['cm-abrir'] = v => abre(v);
   ACOES['cm-fechar'] = () => fecha();
   ACOES['cm-recarregar'] = () => { C.erro = ''; render(); carrega(); };
   ACOES['cm-passo'] = v => { C.passo = +v; C.trocando = null; C.novo = null; render(); if (C.passo === 2 && C.disc) carregaGrupos(C.disc); };
   ACOES['cm-disc'] = v => carregaGrupos(v);
-  ACOES['cm-ir'] = v => { try { history.replaceState(null, '', location.pathname + location.search + '#' + v); } catch (x) {} trocaMentoria(C.e.mentoria.slug); };
+  ACOES['cm-ir'] = v => trocaMentoria(CONFIG.mentoria, v);
   ACOES['cm-enviar'] = () => {
     const arq = document.getElementById('cm-arq').files[0], colado = document.getElementById('cm-txt').value, cargo = document.getElementById('cm-cargo').value.trim(), erro = document.getElementById('cm-erro');
     if (!arq && colado.trim().length < 2000) { erro.textContent = 'Escolha o arquivo do edital ou cole o texto dele.'; return; }
@@ -288,6 +287,7 @@
     C.form = null; await carrega(true);
     await lerLinhas(C.e.disciplinas.filter(d => d.tem_programa));
     await carrega(true);
+    await recarregaEd(); // com a ficha criada, o resto do menu da mentoria abre
   });
   ACOES['cm-ler-linhas'] = () => ocupa('Lendo as linhas…', async () => { await lerLinhas(C.e.disciplinas.filter(d => d.leitura !== 'pronta' && d.tem_programa)); await carrega(true); });
   ACOES['cm-reler'] = v => { if (confirm('Ler de novo as linhas desta disciplina? As linhas atuais dela são trocadas.')) ocupa('Lendo as linhas…', async () => { await mapi('disciplina-ler', { disciplina_id: v }); await carrega(true); }); };
@@ -311,7 +311,7 @@
   ACOES['cm-desfaz'] = v => { const g = grupoDe(v); if (g && confirm('Desfazer a ligação deste assunto com o tema? O tema continua na biblioteca.')) ocupa('Desfazendo…', async () => { await mapi('descasar', { disciplina_id: C.disc, cod_assunto: g.cod_assunto, assunto: g.assunto }); }).then(depoisDeLigar); };
   ACOES['cm-publicar'] = () => { if (confirm('Publicar esta mentoria, com o seu nome? Ela fica pronta para receber alunos.')) ocupa('Publicando…', async () => { await mapi('publicar', { mentoria_id: C.id }); torrada('Mentoria publicada.'); await carrega(true); }); };
   ACOES['cm-despublicar'] = () => { if (confirm('Voltar esta mentoria para preparação? Os alunos que já estão nela continuam com acesso.')) ocupa('Salvando…', async () => { await mapi('despublicar', { mentoria_id: C.id }); await carrega(true); }); };
-  ACOES['cm-arquivar'] = () => { if (confirm('Arquivar esta mentoria? Ela sai das listas do painel. Nada é apagado.')) ocupa('Arquivando…', async () => { await mapi('arquivar', { mentoria_id: C.id }); torrada('Mentoria arquivada.'); fecha(); }); };
+  ACOES['cm-arquivar'] = () => { if (confirm('Arquivar esta mentoria? Ela sai das listas do painel. Nada é apagado.')) ocupa('Arquivando…', async () => { await mapi('arquivar', { mentoria_id: C.id }); trocaMentoria(''); }); };
 
   document.addEventListener('submit', async e => {
     if (!e.target.dataset || e.target.dataset.form !== 'cm-nova') return;
@@ -320,7 +320,7 @@
     if (nome.length < 3) { erro.textContent = 'Dê um nome à mentoria, com pelo menos 3 letras.'; return; }
     const carreiras = [...e.target.querySelectorAll('input[type=checkbox]:checked')].map(i => i.value);
     C.ocupado = 'Criando…';
-    try { const r = await mapi('criar', { nome, carreiras }); C.ocupado = ''; S.ments = null; abre(r.mentoria_id); }
+    try { const r = await mapi('criar', { nome, carreiras }); C.ocupado = ''; trocaMentoria(r.slug, 'criacao'); }
     catch (x) { C.ocupado = ''; erro.textContent = x.message; }
   });
   // O formulário de conferência guarda o que a pessoa digita, para não se perder quando a tela é redesenhada.

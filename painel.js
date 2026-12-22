@@ -4,17 +4,24 @@ const CONFIG = {
   funcao: 'https://pqvxoxxuzowvzpeuonsq.supabase.co/functions/v1/painel',
   auth: 'https://pqvxoxxuzowvzpeuonsq.supabase.co/auth/v1',
   apikey: 'sb_publishable_ewXiMi_WH97zGGRM8rOy5Q_3Bj_kQSG', // chave pública do projeto: sozinha não abre nenhuma tabela
-  mentoria: 'elite-prf',
+  mentoria: null, // a mentoria aberta; nula no painel geral da casa
   publicado: 'https://fabiomsam-cloud.github.io/mentorias-painel-7f3261e8/',
 };
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
-// A mentoria aberta no painel é a última que a pessoa escolheu neste aparelho. Todas as áreas trabalham nela.
-const MENT_PADRAO = CONFIG.mentoria;
+// O painel tem dois níveis. Sem mentoria aberta, é o painel geral da casa: a lista de mentorias, a biblioteca e a equipe.
+// Com uma mentoria aberta, o menu é só dela, como um projeto à parte. A mentoria aberta fica guardada neste aparelho.
 try { const g = localStorage.getItem('painel-mentoria'); if (g && /^[a-z0-9-]{2,60}$/.test(g)) CONFIG.mentoria = g; } catch (e) {}
-function trocaMentoria(slug) {
+if (LOCAL) { const m = new URLSearchParams(location.search).get('mentoria'); if (m) CONFIG.mentoria = m; } // só no desenvolvimento
+const NA_CASA = !CONFIG.mentoria;
+function trocaMentoria(slug, area) {
   try { if (slug) localStorage.setItem('painel-mentoria', slug); else localStorage.removeItem('painel-mentoria'); } catch (e) {}
+  try { history.replaceState(null, '', location.pathname + (area ? '#' + area : '')); } catch (e) {}
   location.reload();
 }
+// As últimas mentorias abertas neste aparelho, para voltar a elas com um toque.
+const recentes = () => { try { return JSON.parse(localStorage.getItem('painel-recentes') || '[]'); } catch (e) { return []; } };
+function lembra(slug, nome) { try { const r = recentes().filter(x => x.slug !== slug); r.unshift({ slug, nome }); localStorage.setItem('painel-recentes', JSON.stringify(r.slice(0, 6))); } catch (e) {} }
+function esquece(slug) { try { localStorage.setItem('painel-recentes', JSON.stringify(recentes().filter(x => x.slug !== slug))); } catch (e) {} }
 // No computador de desenvolvimento a página só fala com o servidor local, que repassa os pedidos.
 const BASE_FUNCAO = LOCAL ? '/api' : CONFIG.funcao;
 const BASE_AUTH = LOCAL ? '/auth' : CONFIG.auth;
@@ -82,13 +89,17 @@ async function api(acao, dados, funcao) {
   return j;
 }
 
-const AREAS = [['geral', 'Visão geral', ''],
-  ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'], ['biblioteca', 'Biblioteca', 'Conteúdo'],
-  ['simulados', 'Simulados', 'Alunos'], ['alunos', 'Alunos', 'Alunos'], ['comunidade', 'Comunidade', 'Alunos'], ['anne', 'Anne', 'Alunos'],
-  ['mentorias', 'Mentorias', 'Negócio'], ['comercial', 'Comercial', 'Negócio'], ['marketing', 'Marketing', 'Negócio'], ['equipe', 'Equipe', 'Negócio']];
-const NO_AR = ['geral', 'edital', 'cobertura', 'acervo', 'provas', 'producao', 'biblioteca', 'simulados', 'alunos', 'comunidade', 'anne', 'mentorias', 'equipe'];
-// Quem vê cada área que já está no ar. Cada pessoa vê só as áreas do seu perfil.
-const QUEM_VE = { edital: ['administrador', 'pedagogico'], cobertura: ['administrador', 'pedagogico'], acervo: ['administrador', 'pedagogico'], provas: ['administrador', 'pedagogico', 'revisor'], producao: ['administrador', 'pedagogico', 'revisor'], biblioteca: ['administrador', 'pedagogico', 'revisor'], simulados: ['administrador', 'pedagogico'], alunos: ['administrador', 'pedagogico', 'atendimento'], comunidade: ['administrador', 'pedagogico', 'atendimento'], anne: ['administrador', 'pedagogico', 'revisor', 'atendimento'], mentorias: ['administrador', 'pedagogico'], equipe: ['administrador'] };
+const AREAS = NA_CASA
+  ? [['mentorias', 'Mentorias', ''], ['biblioteca', 'Biblioteca', 'Acervo geral'], ['equipe', 'Equipe', 'Casa'], ['comercial', 'Comercial', 'Casa'], ['marketing', 'Marketing', 'Casa']]
+  : [['geral', 'Visão geral', ''], ['criacao', 'Passos da criação', ''],
+    ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'],
+    ['simulados', 'Simulados', 'Alunos'], ['alunos', 'Alunos', 'Alunos'], ['comunidade', 'Comunidade', 'Alunos'], ['anne', 'Anne', 'Alunos'],
+    ['ajustes', 'Configurações', 'Mentoria']];
+const NO_AR = NA_CASA ? ['mentorias', 'biblioteca', 'equipe'] : ['geral', 'criacao', 'edital', 'cobertura', 'acervo', 'provas', 'producao', 'simulados', 'alunos', 'comunidade', 'anne', 'ajustes'];
+// Áreas que só fazem sentido depois que a mentoria tem a ficha do edital.
+const PEDE_EDITAL = ['geral', 'edital', 'cobertura', 'acervo', 'provas', 'producao', 'simulados', 'alunos', 'comunidade', 'anne'];
+// Quem vê cada área que já está no ar. Cada pessoa vê só as áreas do seu perfil. A lista de mentorias é a entrada de todos.
+const QUEM_VE = { edital: ['administrador', 'pedagogico'], cobertura: ['administrador', 'pedagogico'], acervo: ['administrador', 'pedagogico'], provas: ['administrador', 'pedagogico', 'revisor'], producao: ['administrador', 'pedagogico', 'revisor'], biblioteca: ['administrador', 'pedagogico', 'revisor'], simulados: ['administrador', 'pedagogico'], alunos: ['administrador', 'pedagogico', 'atendimento'], comunidade: ['administrador', 'pedagogico', 'atendimento'], anne: ['administrador', 'pedagogico', 'revisor', 'atendimento'], criacao: ['administrador', 'pedagogico'], ajustes: ['administrador', 'pedagogico'], equipe: ['administrador'] };
 const TELAS = {}, AO_ENTRAR = {}, ACOES = {}, SELOS = {}; // cada área registra a sua tela, a carga de dados, as ações e o selo do menu
 const TIPOS = ['Teoria', 'Letra de lei', 'Cálculo', 'Interpretação de texto'];
 const CURTO = { 'Língua Portuguesa': 'Português', 'Raciocínio Lógico-Matemático': 'Rac. Lógico', 'Ética e Cidadania': 'Ética', 'Língua Estrangeira (Inglês ou Espanhol)': 'Líng. Estrangeira', 'Legislação de Trânsito': 'Trânsito', 'Direito Administrativo': 'Administrativo', 'Direito Constitucional': 'Constitucional', 'Direito Penal': 'Penal', 'Direito Processual Penal': 'Proc. Penal', 'Legislação Especial': 'Leg. Especial', 'Direitos Humanos': 'Dir. Humanos' };
@@ -97,7 +108,7 @@ const FORMATO = { certo_errado: 'Certo ou errado', multipla_escolha: 'Múltipla 
 const PERFIL = { administrador: 'Administrador', pedagogico: 'Pedagógico', revisor: 'Revisor', marketing: 'Marketing', comercial: 'Comercial', atendimento: 'Atendimento' };
 const CAMPO = { subitem: 'subitem', cod_subitem: 'código do subitem', lei_ligada: 'lei ligada', tipo: 'tipo', observacao: 'observação' };
 
-const S = { ments: null, tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'geral', ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
+const S = { semEdital: false, tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : NO_AR[0], ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -117,21 +128,20 @@ function torrada(t) { const e = document.getElementById('torrada'); e.textConten
 function moldura() {
   let g = '';
   const falta = S.ed ? S.ed.disciplinas.reduce((s, d) => s + d.linhas - d.conferidas, 0) : 0;
+  const fechada = a => S.semEdital && PEDE_EDITAL.includes(a);
   document.getElementById('nav').innerHTML = AREAS.filter(a => !S.ed || !NO_AR.includes(a[0]) || podeVer(a[0])).map(a => {
     const t = a[2] && a[2] !== g ? `<span class="grp">${a[2]}</span>` : ''; g = a[2];
-    const vivo = NO_AR.includes(a[0]);
+    const vivo = NO_AR.includes(a[0]) && !fechada(a[0]);
     const selo = a[0] === 'edital' ? falta : (S.ed && SELOS[a[0]] ? SELOS[a[0]]() : 0);
-    return t + `<button ${vivo ? `data-ac="area" data-v="${a[0]}" ${S.area === a[0] ? 'aria-current="page"' : ''}` : 'disabled'}>${a[1]}${vivo ? (selo ? `<i class="num">${selo}</i>` : '') : '<small>em breve</small>'}</button>`;
+    return t + `<button ${vivo ? `data-ac="area" data-v="${a[0]}" ${S.area === a[0] ? 'aria-current="page"' : ''}` : 'disabled'}>${a[1]}${vivo ? (selo ? `<i class="num">${selo}</i>` : '') : `<small>${fechada(a[0]) ? 'depois do edital' : 'em breve'}</small>`}</button>`;
   }).join('');
-  const ac = document.getElementById('acesso');
-  // Com mais de uma mentoria, o nome vira o seletor: trocar recarrega o painel inteiro na mentoria escolhida.
-  // Só entra no seletor a mentoria que já tem a ficha do edital: antes disso ela só existe no assistente de criação.
-  const abertas = (S.ments || []).filter(m => m.tem_edital || m.slug === CONFIG.mentoria);
-  const varias = abertas.length > 1 && S.tela === 'app';
-  const sel = varias ? `<select id="ment-sel" aria-label="Mentoria aberta no painel">${abertas.map(m => `<option value="${esc(m.slug)}" ${m.slug === CONFIG.mentoria ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>` : '';
-  if (!S.ed) { ac.textContent = ''; if (varias) document.getElementById('ment').innerHTML = sel + '<small>Escolha a mentoria</small>'; return; }
+  const ac = document.getElementById('acesso'), ment = document.getElementById('ment');
+  if (!S.ed) { ac.textContent = ''; return; }
   const e = S.ed.edital, q = eu();
-  document.getElementById('ment').innerHTML = `${sel || `<b>${esc(e.mentoria)}</b>`}<small>Edital de ${esc(e.ano)} · ${esc(e.banca)} · ficha versão ${esc(e.versao_ficha)}</small>`;
+  // No topo do menu: no painel geral, nenhuma mentoria; dentro de uma, o nome dela e o caminho de volta.
+  ment.className = NA_CASA ? 'ment casa' : 'ment';
+  ment.innerHTML = NA_CASA ? '<b>Painel geral</b><small>Todas as mentorias da casa</small>'
+    : `<button class="volta" data-ac="casa">← Todas as mentorias</button><b>${esc(e.mentoria)}</b><small>${e.edital_id ? `Edital de ${esc(e.ano)} · ${esc(e.banca)}` : 'Ainda sem edital'} · ${e.mentoria_situacao === 'publicada' ? 'publicada' : e.mentoria_situacao === 'arquivada' ? 'arquivada' : 'em preparação'}</small>`;
   const perfis = q.perfis.map(p => PERFIL[p] || p).join(', ');
   ac.innerHTML = q.modo === 'login'
     ? `${esc(q.nome)} · ${esc(perfis)} <button class="sair" data-ac="sair">Sair</button>`
@@ -293,7 +303,7 @@ function render(manter) {
   if (S.tela === 'login') app.innerHTML = telaLogin();
   else if (S.tela === 'convite') app.innerHTML = telaConvite();
   else if (S.erro) app.innerHTML = `<section class="cartao"><h2>Não deu para abrir o painel</h2><p>${esc(S.erro)}</p><div><button class="botao pet" data-ac="recarregar">Tentar de novo</button></div></section>`;
-  else if (!S.ed) app.innerHTML = '<p class="espera">Carregando o edital…</p>';
+  else if (!S.ed) app.innerHTML = '<p class="espera">Carregando…</p>';
   else if (!podeVer(S.area)) app.innerHTML = '<section class="cartao"><h2>Seu perfil ainda não tem área no ar</h2><p class="suave">As áreas do seu perfil ainda estão em construção. Quando a primeira entrar no ar, ela aparece no menu ao lado.</p></section>';
   else app.innerHTML = (TELAS[S.area] || telaEdital)();
   if (manter) window.scrollTo(0, y);
@@ -302,7 +312,7 @@ function render(manter) {
 function redesenhaLista() { const e = document.getElementById('lista'); if (e) e.innerHTML = listaHtml(); }
 
 async function carregaRegistro() {
-  try { S.registro = (await api('registro')).registro; const e = document.getElementById('registro'); if (e) e.innerHTML = registroHtml(); } catch (e) {}
+  try { S.registro = (await api('registro', { mentoria: CONFIG.mentoria })).registro; const e = document.getElementById('registro'); if (e) e.innerHTML = registroHtml(); } catch (e) {}
 }
 async function carregaLinhas(id) {
   S.disc = id; S.busca = ''; S.erroLinhas = '';
@@ -317,19 +327,30 @@ async function inicio() {
   if (CONVITE && !S.conviteOk) { S.tela = 'convite'; render(); return; }
   if (!SESSAO && !semLogin()) { S.tela = 'login'; render(); return; }
   S.tela = 'app'; render();
-  // A lista de mentorias do seletor. Se a mentoria guardada neste aparelho não existe mais, o painel volta para a primeira da lista.
-  api('seletor', null, 'geral').then(r => {
-    S.ments = r.mentorias;
-    if (S.ments.length && !S.ments.some(m => m.slug === CONFIG.mentoria)) { trocaMentoria(S.ments.some(m => m.slug === MENT_PADRAO) ? '' : S.ments[0].slug); return; }
-    moldura();
-  }, () => {});
-  try { S.ed = await api('edital', { mentoria: CONFIG.mentoria }); }
-  catch (e) { if (S.tela === 'app') { S.erro = e.message; render(); } return; }
-  if (!podeVer(S.area)) S.area = NO_AR.find(podeVer) || S.area;
-  if (podeVer('edital')) carregaRegistro();
+  try {
+    if (NA_CASA) { const r = await api('eu'); S.ed = { eu: r.eu, edital: null, blocos: [], disciplinas: [] }; }
+    else S.ed = await api('edital', { mentoria: CONFIG.mentoria });
+  } catch (e) {
+    if (S.tela !== 'app') return;
+    // A mentoria guardada neste aparelho não existe mais: volta para o painel geral.
+    if (!NA_CASA && /não encontrada/i.test(e.message)) { esquece(CONFIG.mentoria); trocaMentoria(''); return; }
+    S.erro = e.message; render(); return;
+  }
+  S.semEdital = !NA_CASA && !S.ed.edital.edital_id;
+  if (!NA_CASA) lembra(CONFIG.mentoria, S.ed.edital.mentoria);
+  if (S.semEdital && PEDE_EDITAL.includes(S.area)) S.area = 'criacao';
+  if (!podeVer(S.area)) S.area = NO_AR.find(a => podeVer(a) && !(S.semEdital && PEDE_EDITAL.includes(a))) || S.area;
+  const comEdital = !NA_CASA && !S.semEdital && podeVer('edital');
+  if (comEdital) carregaRegistro();
   if (S.area !== 'edital' && podeVer(S.area) && AO_ENTRAR[S.area]) AO_ENTRAR[S.area]();
-  if (podeVer('edital') && S.ed.disciplinas.length) await carregaLinhas(S.ed.disciplinas[0].id);
+  if (comEdital && S.ed.disciplinas.length) await carregaLinhas(S.ed.disciplinas[0].id);
   else render();
+}
+// Depois que a ficha do edital nasce, pelos passos da criação, o menu e a área Edital passam a valer sem recarregar a página.
+async function recarregaEd() {
+  try { S.ed = await api('edital', { mentoria: CONFIG.mentoria }); } catch (e) { return; }
+  S.semEdital = !S.ed.edital.edital_id; S.linhas = {};
+  if (!S.semEdital && podeVer('edital') && S.ed.disciplinas.length) { carregaRegistro(); await carregaLinhas(S.ed.disciplinas[0].id); } else render(true);
 }
 
 async function salvarLinha() {
@@ -404,7 +425,9 @@ document.addEventListener('click', e => {
   else if (ac === 'renomear') { const g = grupos(S.linhas[S.disc] || [])[+v]; if (g) abreFolha({ tipo: 'assunto', cod: g.cod, nome: g.nome, total: g.l.length }); }
   else if (ac === 'salvar-linha') salvarLinha();
   else if (ac === 'salvar-assunto') salvarAssunto();
-  else if (ac === 'area') { if (!S.ed || S.tela !== 'app' || v === S.area || !podeVer(v)) return; S.area = v; try { history.replaceState(null, '', location.pathname + location.search + '#' + v); } catch (x) {} fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); }
+  else if (ac === 'casa') trocaMentoria('');
+  else if (ac === 'entrar') trocaMentoria(v, b.dataset.a || '');
+  else if (ac === 'area') { if (!S.ed || S.tela !== 'app' || v === S.area || !podeVer(v) || !NO_AR.includes(v) || (S.semEdital && PEDE_EDITAL.includes(v))) return; S.area = v; try { history.replaceState(null, '', location.pathname + location.search + '#' + v); } catch (x) {} fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); }
   else if (ACOES[ac]) ACOES[ac](v, b, e);
 });
 document.addEventListener('submit', e => {
@@ -412,9 +435,8 @@ document.addEventListener('submit', e => {
   else if (e.target.id === 'f-convite') { e.preventDefault(); criarSenha(); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'busca') { S.busca = e.target.value; redesenhaLista(); } });
-document.addEventListener('change', e => { if (e.target.id === 'ment-sel' && e.target.value !== CONFIG.mentoria) trocaMentoria(e.target.value); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.folha) fechaFolha(); });
 // Endereço com a área (#provas, #acervo, #cobertura) aberto ou trocado com a página já carregada.
-window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (NO_AR.includes(v) && v !== S.area && S.ed && S.tela === 'app' && podeVer(v)) { S.area = v; fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); } });
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (NO_AR.includes(v) && v !== S.area && S.ed && S.tela === 'app' && podeVer(v) && !(S.semEdital && PEDE_EDITAL.includes(v))) { S.area = v; fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); } });
 
 inicio();
