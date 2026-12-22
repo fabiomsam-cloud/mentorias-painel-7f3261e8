@@ -1,10 +1,10 @@
 // Painel das mentorias Elite, área Produção, aba Aula em blocos: a ficha da aula de cada assunto, da geração à publicação.
 // Carregado depois de producao.js. Usa as ferramentas de painel.js (api, esc, plural, torrada, render, eu, S, CURTO, CONFIG, TELAS, AO_ENTRAR, ACOES, SELOS, quando).
 (function () {
-  const U = { aba: 'pacote', dados: null, erro: '', registro: [], aberto: null, ficha: null, editando: null, devolvendo: false, ocupado: false, tudo: {} };
+  const U = { aba: 'pacote', dados: null, erro: '', registro: [], aberto: null, ficha: null, editando: null, devolvendo: false, ocupado: false, tudo: {}, mont: null };
   const MENT = (LOCAL && new URLSearchParams(location.search).get('mentoria')) || CONFIG.mentoria;
   const uapi = (acao, dados) => api(acao, Object.assign({ mentoria: MENT }, dados || {}), 'aulas');
-  const ETAPAS = ['A gerar', 'Gerada pela IA', 'Em revisão', 'No ar'];
+  const ETAPAS = ['A gerar', 'Em preparo', 'Em revisão', 'No ar'];
   const MOLDE = { explicacao: 'Explicação', simulador: 'Simulador', classifique: 'Classifique', linha_do_tempo: 'Linha do tempo', tabela_de_numeros: 'Tabela de números', pegadinha_da_banca: 'Pegadinha da banca', resumo: 'Resumo' };
   const TAMANHO = { completa: 'Aula completa', padrao: 'Aula padrão', letra_de_lei: 'Letra de lei' };
   const FAIXA = [['Baixa', ''], ['Média', 'a'], ['Alta', 'l'], ['Muito alta', 'f']];
@@ -37,7 +37,7 @@
   function cartao(a) {
     const et = etapa(a), f = U.faixa[a.id], p = a.pedido, r = a.rascunho, pub = a.publicada;
     const botao = et === 0
-      ? (p ? `<span class="chip a" style="white-space:normal;line-height:1.35">pedido feito${p.pedido_por ? ' por ' + esc(p.pedido_por) : ''}</span>${organiza() ? `<button class="sair" style="margin:0" data-ac="au-cancelar" data-v="${a.id}">cancelar</button>` : ''}` : (organiza() ? `<button class="botao sec mini" data-ac="au-pedir" data-v="${a.id}">Pedir à IA</button>` : ''))
+      ? (p ? `<span class="chip a" style="white-space:normal;line-height:1.35">pedido feito${p.pedido_por ? ' por ' + esc(p.pedido_por) : ''}</span>${organiza() ? `<button class="sair" style="margin:0" data-ac="au-cancelar" data-v="${a.id}">cancelar</button>` : ''}` : (organiza() ? `<button class="botao sec mini" data-ac="au-pedir" data-v="${a.id}">Pedir à IA</button><button class="botao sec mini" data-ac="au-montar" data-v="${a.id}">Montar com blocos</button>` : ''))
       : et === 1 ? `<button class="botao sec mini" data-ac="au-abrir" data-v="${r.id}">Ver a aula</button>${organiza() ? `<button class="botao sec mini" data-ac="au-enviar" data-v="${r.id}">Enviar ao revisor</button>` : ''}`
       : et === 2 ? `<button class="botao mini" data-ac="au-abrir" data-v="${r.id}">${revisa() ? 'Revisar' : 'Ver a aula'}</button>`
       : `<button class="botao sec mini" data-ac="au-abrir" data-v="${pub.id}">Ver a aula</button>`;
@@ -69,7 +69,7 @@
   function registroHtml() {
     if (!U.registro.length) return '<p class="suave">Nenhuma ação nas aulas ainda.</p>';
     const N = { 'pedir a aula em blocos': 'Pedido de aula', 'cancelar o pedido da aula': 'Pedido cancelado', 'receber a aula gerada': 'Aula gerada recebida', 'enviar a aula ao revisor': 'Enviada ao revisor', 'devolver a aula para ajuste': 'Devolvida para ajuste',
-      'publicar a aula': 'Aula publicada', 'tirar a aula do ar': 'Aula tirada do ar', 'abrir versão nova da aula': 'Versão nova aberta', 'descartar a aula em preparo': 'Aula em preparo descartada', 'editar bloco da aula': 'Bloco editado', 'direcionar bloco da aula': 'Bloco direcionado' };
+      'publicar a aula': 'Aula publicada', 'tirar a aula do ar': 'Aula tirada do ar', 'abrir versão nova da aula': 'Versão nova aberta', 'descartar a aula em preparo': 'Aula em preparo descartada', 'editar bloco da aula': 'Bloco editado', 'direcionar bloco da aula': 'Bloco direcionado', 'montar a aula com blocos da biblioteca': 'Aula montada com blocos' };
     return `<div class="reg">${U.registro.map(r => { const d = r.depois || {};
       const extra = [d.versao ? 'versão ' + d.versao : '', d.bloco ? 'bloco ' + d.bloco : '', d.blocos ? plural(d.blocos, 'bloco', 'blocos') : '', d.vale_para ? 'vale para ' + d.vale_para : ''].filter(Boolean).join(', ');
       return `<div>${esc(N[r.acao] || r.acao)}: ${esc(d.assunto)}${extra ? ' (' + esc(extra) + ')' : ''}${d.observacao ? `<br><span class="suave">${esc(d.observacao)}</span>` : ''}<small>${esc(quando(r.criado_em))} · ${esc(String(r.autor).replace('chave:', 'chave da equipe, '))}</small></div>`; }).join('')}</div>`;
@@ -115,10 +115,10 @@
     if (!x) return `<div class="veu" data-ac="fecha"><div class="folha" role="dialog" aria-label="Aula" style="width:min(100%,760px)"><p class="espera">Abrindo a aula…</p></div></div>`;
     const a = x.aula, f = x.ficha, sit = a.situacao, ass = U.dados && U.dados.assuntos.find(s => s.id === a.assunto_id), obs = ass && ass.pedido && ass.pedido.observacao;
     const pode = revisa() && (sit === 'rascunho' || sit === 'em_revisao'), min = f.blocos.reduce((s, b) => s + b.min, 0);
-    const chip = { rascunho: ['Gerada pela IA', ''], em_revisao: ['Em revisão', 'l'], publicada: ['No ar', 'v'], substituida: ['Fora do ar', 'e'] }[sit];
+    const chip = { rascunho: ['Em preparo', ''], em_revisao: ['Em revisão', 'l'], publicada: ['No ar', 'v'], substituida: ['Fora do ar', 'e'] }[sit];
     let pe = '';
     if (!U.editando) {
-      if (sit === 'rascunho' && organiza()) pe = `<div class="linha"><button class="sair" style="margin:0" data-ac="au-descartar" data-v="${a.id}">descartar esta aula</button><button class="botao" data-ac="au-enviar" data-v="${a.id}">Enviar ao revisor</button></div>`;
+      if (sit === 'rascunho' && organiza()) pe = `<div class="linha"><span class="linha"><button class="sair" style="margin:0" data-ac="au-descartar" data-v="${a.id}">descartar esta aula</button><button class="botao sec mini" data-ac="au-montar" data-v="${a.assunto_id}">Mudar a montagem</button></span><button class="botao" data-ac="au-enviar" data-v="${a.id}">Enviar ao revisor</button></div>`;
       else if (sit === 'em_revisao' && revisa()) pe = U.devolvendo
         ? `<label class="campo">O que precisa mudar<textarea id="au-obs" rows="3" maxlength="1500"></textarea></label><p class="erro-f" id="au-obs-erro" role="alert"></p><div class="linha"><button class="botao sec mini" data-ac="au-nao-devolver">Cancelar</button><button class="botao pet mini" data-ac="au-devolver-ok" data-v="${a.id}">Devolver para ajuste</button></div>`
         : `<div class="linha"><button class="botao sec mini" data-ac="au-devolver">Devolver para ajuste</button><button class="botao" data-ac="au-publicar" data-v="${a.id}">Aprovar e publicar</button></div>`;
@@ -126,7 +126,7 @@
     }
     return `<div class="veu" data-ac="fecha"><div class="folha au-fo" role="dialog" aria-label="Aula em blocos" style="width:min(100%,760px)">
       <div class="linha" style="align-items:flex-start"><div><small>${esc(a.disciplina)} · ${esc(a.assunto)}</small><h2>${esc(f.titulo || a.assunto)}</h2>${f.fonte ? `<small>${esc(f.fonte)}</small>` : ''}</div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
-      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap"><span class="chip ${chip[1]}">${chip[0]}</span><span class="chip">versão ${a.versao}</span><span class="chip">${TAMANHO[f.tamanho]}</span><span class="chip">${plural(f.blocos.length, 'bloco', 'blocos')} · ${min} min</span>${f.blocos.some(b => b.carreira) ? `<span class="chip l">${plural(f.blocos.filter(b => b.carreira).length, 'bloco direcionado', 'blocos direcionados')}</span>` : ''}${a.revisada_por ? `<small class="suave">aprovada por ${esc(a.revisada_por)} em ${esc(quando(a.publicada_em))}</small>` : ''}</div>
+      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap"><span class="chip ${chip[1]}">${chip[0]}</span><span class="chip">versão ${a.versao}</span><span class="chip">${TAMANHO[f.tamanho]}</span><span class="chip">${plural(f.blocos.length, 'bloco', 'blocos')} · ${min} min</span>${f.blocos.some(b => b.carreira) ? `<span class="chip l">${plural(f.blocos.filter(b => b.carreira).length, 'bloco direcionado', 'blocos direcionados')}</span>` : ''}${f.blocos.some(b => b.molde === 'resumo') ? '' : '<span class="chip e">sem bloco de resumo</span>'}${a.revisada_por ? `<small class="suave">aprovada por ${esc(a.revisada_por)} em ${esc(quando(a.publicada_em))}</small>` : ''}</div>
       ${obs && sit === 'rascunho' ? `<p class="nota"><b>Devolvida pelo revisor.</b> ${esc(obs)}</p>` : ''}
       <p class="nota"><b>Uma aula, várias mentorias.</b> O bloco marcado "todas as mentorias" aparece para qualquer mentoria que tenha este assunto no edital. O bloco marcado com uma carreira só aparece para as mentorias dela.</p>
       ${pode && a.tem_no_ar ? '<p class="nota"><b>Versão nova.</b> Os blocos são os mesmos da aula que está no ar. O bloco que você mexer ganha uma cópia só nesta versão. Os outros continuam os mesmos, com os cartões e as respostas que os alunos já deram.</p>' : ''}
@@ -135,14 +135,64 @@
       ${!revisa() && (sit === 'rascunho' || sit === 'em_revisao') ? '<p class="nota"><b>Revisão.</b> Editar, devolver e publicar ficam com o nome de quem revisou, então só aparecem para quem entra com o próprio login.</p>' : ''}
       ${pe}</div></div>`;
   }
-  function desenhaFolha() { const y = (document.querySelector('.folha') || {}).scrollTop || 0; document.getElementById('folha').innerHTML = U.aberto ? folhaHtml() : ''; const f = document.querySelector('.folha'); if (f) f.scrollTop = y; }
+  // ---------- Folha: montar a aula escolhendo blocos da biblioteca
+  const blocoLinha = (b, extra) => `<span><b>${esc(b.titulo)}</b><small>${MOLDE[b.molde] || esc(b.molde)} · ${b.min} min${b.tema ? ' · ' + esc(b.tema) : ''}</small></span>${b.carreira ? `<span class="chip l">só ${esc(b.carreira)}</span>` : '<span class="chip v">todas</span>'}${extra}`;
+  function montHtml() {
+    const m = U.mont, n = m.blocos.length, min = m.blocos.reduce((s, b) => s + b.min, 0), dentro = new Set(m.blocos.map(b => b.id));
+    const temas = (m.temas[m.disc] || []).filter(t => t.aula), lista = m.listas[m.tema];
+    const resumoFora = m.blocos.some((b, k) => b.molde === 'resumo' && k !== n - 1);
+    return `<div class="veu" data-ac="fecha"><div class="folha au-fo" role="dialog" aria-label="Montar a aula" style="width:min(100%,760px)">
+      <div class="linha" style="align-items:flex-start"><div><small>Montar a aula com blocos da biblioteca</small><h2>${esc(m.nome)}</h2></div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
+      <p class="nota"><b>Como funciona.</b> O bloco escolhido não é copiado: a aula aponta para ele. Se depois você mexer no texto de um bloco aqui, só esta aula ganha uma cópia. A aula só vai para o aluno depois da revisão e da publicação.</p>
+      <div class="sub au-b"><div class="linha"><small class="au-r">Montagem desta aula</small><b class="num">${plural(n, 'bloco', 'blocos')} · ${min} min</b></div>
+        ${n ? `<div class="bib-b mont">${m.blocos.map((b, k) => `<div><span class="num">${k + 1}</span>${blocoLinha(b, `<span class="linha"><button class="sair" style="margin:0" data-ac="mt-sobe" data-v="${k}" ${k ? '' : 'disabled'} aria-label="Subir o bloco ${k + 1}">subir</button><button class="sair" style="margin:0" data-ac="mt-desce" data-v="${k}" ${k < n - 1 ? '' : 'disabled'} aria-label="Descer o bloco ${k + 1}">descer</button><button class="sair" style="margin:0" data-ac="mt-tira" data-v="${k}">tirar</button></span>`)}</div>`).join('')}</div>` : '<p class="suave">Nenhum bloco ainda. Escolha abaixo.</p>'}
+        ${resumoFora ? '<small class="am">O bloco de resumo precisa ser o último.</small>' : n >= 3 && !m.blocos.some(b => b.molde === 'resumo') ? '<small class="suave">Esta montagem não tem bloco de resumo. Você pode pôr o resumo de outra aula no fim e ajustar o texto dele depois.</small>' : ''}
+        <small class="suave">A aula tem de 3 a 12 blocos.</small></div>
+      <div class="sub au-b"><small class="au-r">Blocos da biblioteca</small>
+        <div class="linha" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><label class="au-dir">Disciplina <select data-mt="disc">${m.discs.map(d => `<option ${d.disciplina === m.disc ? 'selected' : ''} value="${esc(d.disciplina)}">${esc(d.disciplina)} (${d.com_aula})</option>`).join('')}</select></label>
+          <label class="au-dir">Tema <select data-mt="tema">${temas.map(t => `<option value="${t.id}" ${t.id === m.tema ? 'selected' : ''}>${esc(t.nome)}</option>`).join('') || '<option value="">Nenhum tema com aula nesta disciplina</option>'}</select></label></div>
+        ${!m.discs.length ? '<p class="suave">Ainda não há nenhuma aula publicada na biblioteca.</p>' : !m.tema ? '' : !lista ? '<p class="espera">Carregando os blocos…</p>'
+          : `<div class="bib-b mont">${lista.map((b, k) => `<div><span class="num">${k + 1}</span>${blocoLinha(b, dentro.has(b.id) ? '<span class="chip">já está na montagem</span>' : `<button class="botao sec mini" data-ac="mt-poe" data-v="${b.id}" ${n >= 12 ? 'disabled' : ''}>Adicionar</button>`)}</div>`).join('')}</div>`}</div>
+      <p class="erro-f" id="mt-erro" role="alert"></p>
+      <div class="linha"><small class="suave">Salvar cria a aula em preparo deste tema, ou troca a montagem da que já existe.</small><button class="botao" data-ac="mt-salvar" ${n >= 3 && n <= 12 && !resumoFora && !U.ocupado ? '' : 'disabled'}>Salvar a montagem</button></div></div></div>`;
+  }
+  async function montCarrega(disc) {
+    const m = U.mont; m.disc = disc;
+    if (!m.temas[disc]) { try { m.temas[disc] = (await uapi('biblioteca-disciplina', { disciplina: disc })).temas; } catch (e) { torrada(e.message); m.temas[disc] = []; } }
+    if (U.mont !== m) return;
+    const ts = m.temas[disc].filter(t => t.aula);
+    await montTema(ts.some(t => t.id === m.tema) ? m.tema : (ts[0] || {}).id || null);
+  }
+  async function montTema(id) {
+    const m = U.mont; m.tema = id; desenhaFolha();
+    if (!id || m.listas[id]) return;
+    try { const r = await uapi('biblioteca-tema', { assunto_id: id }); m.listas[id] = r.blocos.map(b => Object.assign(b, { tema: r.tema.nome })); } catch (e) { torrada(e.message); m.listas[id] = []; }
+    if (U.mont === m) desenhaFolha();
+  }
+  async function montAbre(assuntoId) {
+    const a = U.dados.assuntos.find(x => x.id === assuntoId); if (!a) return;
+    U.aberto = null; U.ficha = null; U.editando = null;
+    const m = U.mont = { assunto_id: assuntoId, nome: `${a.disciplina} · ${a.nome}`, blocos: [], discs: [], disc: null, temas: {}, tema: null, listas: {} };
+    S.folha = { tipo: 'aulas' }; desenhaFolha();
+    try {
+      // A aula em preparo, se já existe, abre com a montagem atual dela.
+      if (a.rascunho) { const r = await uapi('aula', { aula_id: a.rascunho.id }); m.blocos = r.ficha.blocos.map(b => ({ id: b.bloco_id, titulo: b.titulo, molde: b.molde, min: b.min, carreira: b.carreira, tema: null })); }
+      m.discs = (await uapi('biblioteca')).disciplinas.filter(d => d.com_aula > 0);
+    } catch (e) { torrada(e.message); }
+    if (U.mont !== m) return;
+    // Abre na disciplina do próprio tema, se ela já tem aula; senão, na primeira que tem.
+    const d0 = m.discs.find(d => d.disciplina === a.disciplina) || m.discs[0];
+    if (d0) await montCarrega(d0.disciplina); else desenhaFolha();
+  }
+
+  function desenhaFolha() { const y = (document.querySelector('.folha') || {}).scrollTop || 0; document.getElementById('folha').innerHTML = U.mont ? montHtml() : U.aberto ? folhaHtml() : ''; const f = document.querySelector('.folha'); if (f) f.scrollTop = y; }
   async function abre(id, forca) {
     if (U.aberto !== id) { U.ficha = null; U.editando = null; U.devolvendo = false; }
-    U.aberto = id; S.folha = { tipo: 'aulas' }; desenhaFolha();
+    U.mont = null; U.aberto = id; S.folha = { tipo: 'aulas' }; desenhaFolha();
     if (!U.ficha || forca) { try { const r = await uapi('aula', { aula_id: id }); if (U.aberto === id) U.ficha = r; } catch (e) { torrada(e.message); return; } }
     if (U.aberto === id && S.folha) desenhaFolha();
   }
-  function fecha() { U.aberto = null; U.ficha = null; U.editando = null; U.devolvendo = false; fechaFolha(); }
+  function fecha() { U.aberto = null; U.ficha = null; U.editando = null; U.devolvendo = false; U.mont = null; fechaFolha(); }
 
   // A aba fica dentro da área Produção: o pacote do assunto de um lado, a aula em blocos do outro.
   const telaPacote = TELAS.producao, entraPacote = AO_ENTRAR.producao, seloPacote = SELOS.producao;
@@ -179,6 +229,21 @@
   ACOES['au-nova'] = async v => { const r = await faz('nova-versao', { assunto_id: v }, 'Versão nova aberta, com os mesmos blocos. A aula que está no ar não muda até a nova ser publicada.', 'fecha'); if (r && r.aula_id) abre(r.aula_id); };
   ACOES['au-editar'] = v => { U.editando = v; desenhaFolha(); const c = document.getElementById('be-t'); if (c) c.focus(); };
   ACOES['au-desistir'] = () => { U.editando = null; desenhaFolha(); };
+  ACOES['au-montar'] = v => montAbre(v);
+  const troca = (i, j) => { const b = U.mont.blocos; [b[i], b[j]] = [b[j], b[i]]; desenhaFolha(); };
+  ACOES['mt-sobe'] = v => troca(+v, +v - 1);
+  ACOES['mt-desce'] = v => troca(+v, +v + 1);
+  ACOES['mt-tira'] = v => { U.mont.blocos.splice(+v, 1); desenhaFolha(); };
+  ACOES['mt-poe'] = v => { const m = U.mont, b = (m.listas[m.tema] || []).find(x => x.id === v); if (!b || m.blocos.length >= 12) return; const fim = m.blocos.length && m.blocos[m.blocos.length - 1].molde === 'resumo' && b.molde !== 'resumo' ? m.blocos.length - 1 : m.blocos.length; m.blocos.splice(fim, 0, b); desenhaFolha(); };
+  ACOES['mt-salvar'] = async () => {
+    if (U.ocupado) return; const m = U.mont; U.ocupado = true; desenhaFolha();
+    try {
+      const r = await uapi('montar', { assunto_id: m.assunto_id, blocos: m.blocos.map(b => b.id) });
+      U.ocupado = false; U.mont = null; torrada(r.tem_resumo ? 'Montagem salva. A aula está em preparo.' : 'Montagem salva, sem bloco de resumo. A aula está em preparo.');
+      await carrega(); await abre(r.aula_id, true);
+    } catch (e) { U.ocupado = false; desenhaFolha(); const el = document.getElementById('mt-erro'); if (el) el.textContent = e.message; }
+  };
+  document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.mt; if (!k || !U.mont) return; if (k === 'disc') { U.mont.tema = null; montCarrega(e.target.value); } else montTema(e.target.value || null); });
   document.addEventListener('change', async e => {
     const id = e.target.dataset && e.target.dataset.dir; if (!id || U.ocupado) return;
     U.ocupado = true;

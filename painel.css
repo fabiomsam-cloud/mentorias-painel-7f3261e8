@@ -344,3 +344,8 @@ a.botao { text-decoration: none; }
 .filtros button i.falta { background: var(--laranja-fraco); color: var(--laranja-texto); }
 @media (max-width: 760px) { .it.cm-g { grid-template-columns: minmax(0, 1fr); } .it.cm-g .ac { flex-direction: row; flex-wrap: wrap; } .cm-ds > div { grid-template-columns: minmax(0, 1fr) 96px; } .cm-ds > div > :first-child { grid-column: 1 / -1; } .it.cm-d { grid-template-columns: minmax(0, 1fr); } .it.cm-d .ac { justify-content: flex-start; } }
 .am { color: var(--laranja-texto); }
+
+/* Montar a aula com blocos da biblioteca */
+.bib-b.mont > div { grid-template-columns: 26px minmax(0, 1fr) auto auto; }
+.bib-b.mont .linha { gap: 8px; }
+@media (max-width: 620px) { .bib-b.mont > div { grid-template-columns: 22px minmax(0, 1fr); } .bib-b.mont > div > :nth-child(n+3) { grid-column: 2; justify-self: start; } }
