@@ -56,7 +56,7 @@
     const pedidos = cols[0].filter(a => a.pedido).length;
     return topo + `
       <section class="cartao"><div class="meds"><div class="dest"><b class="num">${cols[3].length} de ${A.length}</b><span>assuntos com o pacote completo e aprovado</span></div><div class="${pedidos ? 'al' : ''}"><b class="num">${pedidos}</b><span>${pedidos === 1 ? 'pedido à IA esperando' : 'pedidos à IA esperando'} a geração</span></div><div><b class="num">${cols[1].length + cols[2].length}</b><span>gerados, à espera do envio ou em revisão</span></div><div><b class="num">${cols[0].length - pedidos}</b><span>ainda sem pedido</span></div></div>
-        <p class="nota"><b>Geração pela IA.</b> Nesta versão a geração ainda não começa sozinha. O botão Pedir à IA registra o pedido, e o pacote é gerado a pedido e entra na coluna seguinte. A aula em blocos tem a própria fila, na aba Aula em blocos.</p></section>
+        <p class="nota"><b>Geração pela IA.</b> As perguntas e as questões do tema saem junto com a aula, quando ela é gerada na aba Aula em blocos, e entram aqui na coluna seguinte. O botão Pedir à IA desta aba só registra o pedido.</p></section>
       <section class="cartao">
         <div class="etapas">${ETAPAS.map((e, k) => { const mostra = R.tudo[k] ? cols[k] : cols[k].slice(0, 8);
           return `<div class="col"><div class="linha"><h3>${e}</h3><small class="num">${cols[k].length}</small></div>${mostra.map(cartao).join('') || '<small style="padding:4px">Nada nesta etapa.</small>'}${cols[k].length > 8 ? `<button class="sair" style="margin:0 4px" data-ac="pr-tudo" data-v="${k}">${R.tudo[k] ? 'mostrar só os 8 primeiros' : 'ver os outros ' + (cols[k].length - 8) + ', na mesma ordem'}</button>` : ''}</div>`; }).join('')}</div>
@@ -66,9 +66,9 @@
 
   function registroHtml() {
     if (!R.registro.length) return '<p class="suave">Nenhuma ação nesta área ainda.</p>';
-    const N = { 'pedir a geração do pacote': 'Pedido de geração', 'cancelar o pedido do pacote': 'Pedido cancelado', 'receber o pacote gerado': 'Pacote gerado recebido', 'enviar o pacote ao revisor': 'Enviado ao revisor', 'aprovar peça do pacote': 'Peça aprovada', 'retirar peça do pacote': 'Peça retirada', 'editar peça do pacote': 'Peça editada', 'aprovar o pacote inteiro': 'Pacote aprovado' };
+    const N = { 'pedir a geração do pacote': 'Pedido de geração', 'cancelar o pedido do pacote': 'Pedido cancelado', 'receber o pacote gerado': 'Pacote gerado recebido', 'receber o pacote gerado pela plataforma': 'Pacote gerado pela plataforma', 'enviar o pacote ao revisor': 'Enviado ao revisor', 'aprovar peça do pacote': 'Peça aprovada', 'retirar peça do pacote': 'Peça retirada', 'editar peça do pacote': 'Peça editada', 'aprovar o pacote inteiro': 'Pacote aprovado' };
     return `<div class="reg">${R.registro.map(r => { const d = r.depois || {};
-      const extra = r.acao === 'receber o pacote gerado' || r.acao === 'aprovar o pacote inteiro' ? ` (${d.perguntas || 0} perguntas, ${d.cartoes || 0} cartões, ${d.questoes || 0} questões)` : d.tipo ? ` (${esc({ pergunta: 'pergunta', cartao: 'cartão', questao: 'questão' }[d.tipo] || d.tipo)})` : '';
+      const extra = r.acao === 'receber o pacote gerado' || r.acao === 'receber o pacote gerado pela plataforma' || r.acao === 'aprovar o pacote inteiro' ? ` (${d.perguntas || 0} perguntas, ${d.cartoes || 0} cartões, ${d.questoes || 0} questões)` : d.tipo ? ` (${esc({ pergunta: 'pergunta', cartao: 'cartão', questao: 'questão' }[d.tipo] || d.tipo)})` : '';
       return `<div>${esc(N[r.acao] || r.acao)}: ${esc(d.assunto)}${extra}<small>${esc(quando(r.criado_em))} · ${esc(String(r.autor).replace('chave:', 'chave da equipe, '))}</small></div>`; }).join('')}</div>`;
   }
 
@@ -94,6 +94,7 @@
     return `<div class="veu" data-ac="fecha"><div class="folha" role="dialog" aria-label="Peças do assunto" style="width:min(100%,560px)">
       <div class="linha" style="align-items:flex-start"><div><small>${esc(a.disciplina)}</small><h2>${a.cod && !a.desdobramento ? esc(a.cod) + '. ' : ''}${esc(a.nome)}</h2></div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
       <div class="linha" style="justify-content:flex-start"><span class="chip ${s.et === 3 ? 'v' : s.et === 2 ? 'l' : ''}">${ETAPAS[s.et]}</span>${s.rasc ? `<span class="chip">${plural(s.rasc, 'peça em rascunho', 'peças em rascunho')}</span>` : ''}</div>
+      ${a.pedido && a.pedido.observacao && s.rasc ? `<p class="nota ge-av"><b>Olhe primeiro.</b> ${esc(a.pedido.observacao)}</p>` : ''}
       ${!p ? '<p class="espera">Carregando as peças…</p>' : bloco('Perguntas de certo ou errado', 'pergunta', p.perguntas, a.perguntas, m.perguntas) + bloco('Cartões de revisão', 'cartao', p.cartoes, a.cartoes, m.cartoes) + bloco('Questões no formato da banca', 'questao', p.questoes, a.questoes, m.questoes)}
       ${!revisa() && s.rasc ? '<p class="nota"><b>Revisão.</b> Aprovar, editar e retirar ficam com o nome de quem revisou, então só aparecem para quem entra com o próprio login.</p>' : ''}
       ${revisa() && s.rasc && !R.editando ? `<div class="linha"><small class="suave">Aprova de uma vez tudo o que está em rascunho.</small><button class="botao" data-ac="pr-aprovar-tudo" data-v="${a.id}">Aprovar tudo e publicar</button></div>` : ''}

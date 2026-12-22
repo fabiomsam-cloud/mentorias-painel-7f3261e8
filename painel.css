@@ -377,3 +377,28 @@ a.botao { text-decoration: none; }
 .filtro-m select { font: 500 14px/1.3 var(--corpo); color: var(--texto); padding: 7px 9px; border: 1.5px solid var(--borda); border-radius: 8px; background: #fff; max-width: 340px; }
 .pc small.uso { color: var(--azul-forte); font-weight: 500; }
 .it.bib-t .ac { flex-wrap: wrap; max-width: 420px; }
+
+/* Gerador de aulas */
+.ge-fo h3 { font: 800 16px/1.25 var(--titulo); margin-top: 4px; }
+.ge-n { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linha); font-size: 14px; }
+@media (min-width: 700px) { .ge-n { grid-template-columns: minmax(0, 1fr) auto auto auto; } }
+.ge-n small { display: block; margin-top: 2px; }
+.ge-n .ge-e { color: var(--erro); font-weight: 700; }
+.ge-a { white-space: nowrap; font-size: 13px; color: var(--suave); }
+.ge-a input { width: 66px; font: 600 14px/1.2 var(--corpo); color: var(--texto); padding: 7px 8px; border: 1.5px solid var(--borda); border-radius: 8px; text-align: center; }
+.ge-n select { width: 100%; font: 500 14px/1.3 var(--corpo); color: var(--texto); padding: 8px 9px; border: 1.5px solid var(--borda); border-radius: 8px; background: #fff; }
+.ge-b { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--linha); font-size: 14px; line-height: 1.35; cursor: pointer; }
+.ge-b input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--petroleo); }
+.ge-b small { display: block; margin-top: 3px; }
+.ge-b .ge-m { background: var(--laranja-fraco); color: var(--laranja-texto); padding: 6px 8px; border-radius: 6px; }
+.ge-p { display: flex; flex-direction: column; gap: 2px; }
+.ge-p > div { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--linha); font-size: 14px; line-height: 1.35; }
+.ge-p small { display: block; margin-top: 2px; }
+.ge-p i { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; background: var(--borda); }
+.ge-p .ok i { background: var(--certo); }
+.ge-p .aviso i { background: var(--laranja); }
+.ge-p .erro i { background: var(--erro); }
+.ge-p .andando i { background: var(--azul); animation: ge-pulsa 1s ease-in-out infinite alternate; }
+@keyframes ge-pulsa { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ge-p .andando i { animation: none; } }
+.nota.ge-av { border-left-color: var(--laranja); background: var(--laranja-fraco); color: var(--texto); }

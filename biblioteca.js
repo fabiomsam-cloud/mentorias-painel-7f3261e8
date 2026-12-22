@@ -36,11 +36,11 @@
   function temaHtml(t) {
     const au = t.aula, ab = B.aberto === t.id;
     const estado = (au ? `<span class="chip v">aula no ar</span>` : t.videos > 0 ? '<span class="chip">só vídeo</span>' : '<span class="chip l">sem explicação</span>')
-      + (t.preparo ? `<span class="chip a">${t.preparo === 'em_revisao' ? 'aula em revisão' : 'aula em preparo'}</span>` : t.pedido ? '<span class="chip a">aula pedida</span>' : '');
+      + (t.preparo ? `<span class="chip a">${t.preparo === 'em_revisao' ? 'aula em revisão' : 'aula em preparo'}</span>` : t.gerando ? '<span class="chip a">sendo gerada</span>' : t.pedido ? '<span class="chip a">aula pedida</span>' : '');
     // O que dá para fazer com o tema daqui mesmo, sem abrir mentoria nenhuma.
     const org = eu().perfis.some(p => p === 'administrador' || p === 'pedagogico');
     const fazer = (t.preparo ? `<button class="botao sec mini" data-ac="au-abrir" data-v="${t.preparo_id}">Abrir a aula em preparo</button>`
-        : !au && org ? `${t.pedido ? '' : `<button class="botao sec mini" data-ac="bib-pedir" data-v="${t.id}">Pedir aula à IA</button>`}<button class="botao sec mini" data-ac="bib-montar" data-v="${t.id}">Montar com blocos</button>` : '')
+        : !au && org ? `<button class="botao mini" data-ac="ge-abrir" data-v="${t.id}">${t.gerando ? 'Continuar a geração' : 'Gerar aula com a IA'}</button><button class="botao sec mini" data-ac="bib-montar" data-v="${t.id}">Montar com blocos</button>` : '')
       + `<button class="botao sec mini" data-ac="au-na-fila" data-v="${esc(t.nome)}">Ver na Produção</button>`;
     const pecas = [au ? `${plural(au.blocos, 'bloco', 'blocos')}${au.direcionados ? ', ' + au.direcionados + (au.direcionados === 1 ? ' direcionado' : ' direcionados') : ''}` : '', plural(t.perguntas, 'pergunta', 'perguntas'), plural(t.cartoes, 'cartão', 'cartões'),
       `${t.questoes_ce} ${t.questoes_ce === 1 ? 'questão' : 'questões'} de certo ou errado`, `${t.questoes_me} de múltipla escolha`].filter(Boolean).join(' · ');
@@ -56,7 +56,7 @@
     const ds = d.disciplinas, soma = k => ds.reduce((s, x) => s + x[k], 0), temas = B.temas[B.disc];
     return topo + `
       <section class="cartao"><div class="meds"><div class="dest"><b class="num">${soma('temas')}</b><span>temas na biblioteca, em ${plural(ds.length, 'disciplina', 'disciplinas')}</span></div><div><b class="num">${soma('com_aula')}</b><span>${soma('com_aula') === 1 ? 'tema com aula em blocos no ar' : 'temas com aula em blocos no ar'}</span></div><div><b class="num">${soma('blocos')}</b><span>blocos no ar</span></div><div><b class="num">${d.carreiras.length}</b><span>${d.carreiras.length === 1 ? 'carreira' : 'carreiras'} para direcionar bloco${d.carreiras.length ? ': ' + d.carreiras.map(c => esc(c.nome)).join(', ') : ''}</span></div></div>
-        <p class="nota"><b>Produzir daqui.</b> Cada tema tem os botões para pedir a aula, montar com blocos de outras aulas ou abrir a fila da Produção já no tema. Não é preciso abrir nenhuma mentoria: o que for publicado vale para todas as que usam o tema.</p>
+        <p class="nota"><b>Produzir daqui.</b> Cada tema tem os botões para gerar a aula com a IA, montar com blocos de outras aulas ou abrir a fila da Produção já no tema. Não é preciso abrir nenhuma mentoria: o que for publicado vale para todas as que usam o tema.</p>
         <p class="nota"><b>Como uma mentoria nova aproveita isto.</b> Quando o edital dela pede um tema que já está aqui, a aula, os cartões e as perguntas já valem para ela. As questões entram pelo formato da banca: a mentoria de certo ou errado só usa as de certo ou errado, e a de múltipla escolha, as de múltipla escolha.</p></section>
       <section class="cartao">
         <div class="linha"><h2>Temas por disciplina</h2><small class="suave">Os números são do acervo, não de uma mentoria.</small></div>
