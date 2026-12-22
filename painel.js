@@ -8,6 +8,13 @@ const CONFIG = {
   publicado: 'https://fabiomsam-cloud.github.io/mentorias-painel-7f3261e8/',
 };
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+// A mentoria aberta no painel é a última que a pessoa escolheu neste aparelho. Todas as áreas trabalham nela.
+const MENT_PADRAO = CONFIG.mentoria;
+try { const g = localStorage.getItem('painel-mentoria'); if (g && /^[a-z0-9-]{2,60}$/.test(g)) CONFIG.mentoria = g; } catch (e) {}
+function trocaMentoria(slug) {
+  try { if (slug) localStorage.setItem('painel-mentoria', slug); else localStorage.removeItem('painel-mentoria'); } catch (e) {}
+  location.reload();
+}
 // No computador de desenvolvimento a página só fala com o servidor local, que repassa os pedidos.
 const BASE_FUNCAO = LOCAL ? '/api' : CONFIG.funcao;
 const BASE_AUTH = LOCAL ? '/auth' : CONFIG.auth;
@@ -76,12 +83,12 @@ async function api(acao, dados, funcao) {
 }
 
 const AREAS = [['geral', 'Visão geral', ''],
-  ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'],
+  ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'], ['biblioteca', 'Biblioteca', 'Conteúdo'],
   ['simulados', 'Simulados', 'Alunos'], ['alunos', 'Alunos', 'Alunos'], ['comunidade', 'Comunidade', 'Alunos'], ['anne', 'Anne', 'Alunos'],
   ['mentorias', 'Mentorias', 'Negócio'], ['comercial', 'Comercial', 'Negócio'], ['marketing', 'Marketing', 'Negócio'], ['equipe', 'Equipe', 'Negócio']];
-const NO_AR = ['geral', 'edital', 'cobertura', 'acervo', 'provas', 'producao', 'simulados', 'alunos', 'comunidade', 'anne', 'mentorias', 'equipe'];
+const NO_AR = ['geral', 'edital', 'cobertura', 'acervo', 'provas', 'producao', 'biblioteca', 'simulados', 'alunos', 'comunidade', 'anne', 'mentorias', 'equipe'];
 // Quem vê cada área que já está no ar. Cada pessoa vê só as áreas do seu perfil.
-const QUEM_VE = { edital: ['administrador', 'pedagogico'], cobertura: ['administrador', 'pedagogico'], acervo: ['administrador', 'pedagogico'], provas: ['administrador', 'pedagogico', 'revisor'], producao: ['administrador', 'pedagogico', 'revisor'], simulados: ['administrador', 'pedagogico'], alunos: ['administrador', 'pedagogico', 'atendimento'], comunidade: ['administrador', 'pedagogico', 'atendimento'], anne: ['administrador', 'pedagogico', 'revisor', 'atendimento'], mentorias: ['administrador', 'pedagogico'], equipe: ['administrador'] };
+const QUEM_VE = { edital: ['administrador', 'pedagogico'], cobertura: ['administrador', 'pedagogico'], acervo: ['administrador', 'pedagogico'], provas: ['administrador', 'pedagogico', 'revisor'], producao: ['administrador', 'pedagogico', 'revisor'], biblioteca: ['administrador', 'pedagogico', 'revisor'], simulados: ['administrador', 'pedagogico'], alunos: ['administrador', 'pedagogico', 'atendimento'], comunidade: ['administrador', 'pedagogico', 'atendimento'], anne: ['administrador', 'pedagogico', 'revisor', 'atendimento'], mentorias: ['administrador', 'pedagogico'], equipe: ['administrador'] };
 const TELAS = {}, AO_ENTRAR = {}, ACOES = {}, SELOS = {}; // cada área registra a sua tela, a carga de dados, as ações e o selo do menu
 const TIPOS = ['Teoria', 'Letra de lei', 'Cálculo', 'Interpretação de texto'];
 const CURTO = { 'Língua Portuguesa': 'Português', 'Raciocínio Lógico-Matemático': 'Rac. Lógico', 'Ética e Cidadania': 'Ética', 'Língua Estrangeira (Inglês ou Espanhol)': 'Líng. Estrangeira', 'Legislação de Trânsito': 'Trânsito', 'Direito Administrativo': 'Administrativo', 'Direito Constitucional': 'Constitucional', 'Direito Penal': 'Penal', 'Direito Processual Penal': 'Proc. Penal', 'Legislação Especial': 'Leg. Especial', 'Direitos Humanos': 'Dir. Humanos' };
@@ -90,7 +97,7 @@ const FORMATO = { certo_errado: 'Certo ou errado', multipla_escolha: 'Múltipla 
 const PERFIL = { administrador: 'Administrador', pedagogico: 'Pedagógico', revisor: 'Revisor', marketing: 'Marketing', comercial: 'Comercial', atendimento: 'Atendimento' };
 const CAMPO = { subitem: 'subitem', cod_subitem: 'código do subitem', lei_ligada: 'lei ligada', tipo: 'tipo', observacao: 'observação' };
 
-const S = { tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'geral', ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
+const S = { ments: null, tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'geral', ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -117,9 +124,12 @@ function moldura() {
     return t + `<button ${vivo ? `data-ac="area" data-v="${a[0]}" ${S.area === a[0] ? 'aria-current="page"' : ''}` : 'disabled'}>${a[1]}${vivo ? (selo ? `<i class="num">${selo}</i>` : '') : '<small>em breve</small>'}</button>`;
   }).join('');
   const ac = document.getElementById('acesso');
-  if (!S.ed) { ac.textContent = ''; return; }
+  // Com mais de uma mentoria, o nome vira o seletor: trocar recarrega o painel inteiro na mentoria escolhida.
+  const varias = S.ments && S.ments.length > 1 && S.tela === 'app';
+  const sel = varias ? `<select id="ment-sel" aria-label="Mentoria aberta no painel">${S.ments.map(m => `<option value="${esc(m.slug)}" ${m.slug === CONFIG.mentoria ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>` : '';
+  if (!S.ed) { ac.textContent = ''; if (varias) document.getElementById('ment').innerHTML = sel + '<small>Escolha a mentoria</small>'; return; }
   const e = S.ed.edital, q = eu();
-  document.getElementById('ment').innerHTML = `<b>${esc(e.mentoria)}</b><small>Edital de ${esc(e.ano)} · ${esc(e.banca)} · ficha versão ${esc(e.versao_ficha)}</small>`;
+  document.getElementById('ment').innerHTML = `${sel || `<b>${esc(e.mentoria)}</b>`}<small>Edital de ${esc(e.ano)} · ${esc(e.banca)} · ficha versão ${esc(e.versao_ficha)}</small>`;
   const perfis = q.perfis.map(p => PERFIL[p] || p).join(', ');
   ac.innerHTML = q.modo === 'login'
     ? `${esc(q.nome)} · ${esc(perfis)} <button class="sair" data-ac="sair">Sair</button>`
@@ -305,6 +315,12 @@ async function inicio() {
   if (CONVITE && !S.conviteOk) { S.tela = 'convite'; render(); return; }
   if (!SESSAO && !semLogin()) { S.tela = 'login'; render(); return; }
   S.tela = 'app'; render();
+  // A lista de mentorias do seletor. Se a mentoria guardada neste aparelho não existe mais, o painel volta para a primeira da lista.
+  api('seletor', null, 'geral').then(r => {
+    S.ments = r.mentorias;
+    if (S.ments.length && !S.ments.some(m => m.slug === CONFIG.mentoria)) { trocaMentoria(S.ments.some(m => m.slug === MENT_PADRAO) ? '' : S.ments[0].slug); return; }
+    moldura();
+  }, () => {});
   try { S.ed = await api('edital', { mentoria: CONFIG.mentoria }); }
   catch (e) { if (S.tela === 'app') { S.erro = e.message; render(); } return; }
   if (!podeVer(S.area)) S.area = NO_AR.find(podeVer) || S.area;
@@ -394,6 +410,7 @@ document.addEventListener('submit', e => {
   else if (e.target.id === 'f-convite') { e.preventDefault(); criarSenha(); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'busca') { S.busca = e.target.value; redesenhaLista(); } });
+document.addEventListener('change', e => { if (e.target.id === 'ment-sel' && e.target.value !== CONFIG.mentoria) trocaMentoria(e.target.value); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.folha) fechaFolha(); });
 // Endereço com a área (#provas, #acervo, #cobertura) aberto ou trocado com a página já carregada.
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (NO_AR.includes(v) && v !== S.area && S.ed && S.tela === 'app' && podeVer(v)) { S.area = v; fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); } });

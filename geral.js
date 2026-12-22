@@ -1,7 +1,7 @@
 // Painel das mentorias Elite, áreas Visão geral e Mentorias.
 // Usa as ferramentas de painel.js (api, esc, plural, torrada, render, S, CONFIG, LOCAL, AREAS, TELAS, AO_ENTRAR, ACOES, eu, podeVer).
 (function () {
-  const G = { d: null, erro: '', ms: null, erroMs: '', ocupado: false };
+  const G = { d: null, erro: '', ms: null, cs: [], erroMs: '', ocupado: false };
   // Só no computador de desenvolvimento: ?mentoria=slug abre outra mentoria, para os testes não tocarem na mentoria de verdade.
   const MENT = (LOCAL && new URLSearchParams(location.search).get('mentoria')) || CONFIG.mentoria;
   const gapi = (acao, dados) => api(acao, Object.assign({ mentoria: MENT }, dados || {}), 'geral');
@@ -14,7 +14,7 @@
     if (S.area === 'geral') render(true);
   }
   async function carregaMs() {
-    try { G.ms = (await gapi('mentorias')).mentorias; G.erroMs = ''; } catch (e) { G.erroMs = e.message; }
+    try { const r = await gapi('mentorias'); G.ms = r.mentorias; G.cs = r.carreiras || []; G.erroMs = ''; } catch (e) { G.erroMs = e.message; }
     if (S.area === 'mentorias') render(true);
   }
 
@@ -41,6 +41,11 @@
     return `<section class="cartao"><div class="linha"><h2>${esc(m.nome)}</h2><span class="chip ${s[1]}">${s[0]}</span></div>
       <small class="suave">${m.tem_edital ? `Edital de ${m.ano} · ${esc(m.banca)}` : 'Ainda sem edital'}${n ? ' · ' + plural(n.alunos, 'aluno ativo', 'alunos ativos') : ''}${m.cargo ? ' · ' + esc(m.cargo) : ''}</small>
       ${ck.length ? `<div class="ck">${ck.map(x => `<div class="${x[0] ? 's' : ''}"><i>${x[0] ? '✓' : ''}</i>${esc(x[1])}</div>`).join('')}</div>` : ''}
+      <h3>Carreiras desta mentoria</h3>
+      <p class="suave" style="font-size:13.5px">O aluno desta mentoria vê os blocos gerais de cada aula e os blocos direcionados a estas carreiras.</p>
+      ${pode ? `<form data-form="carreiras" data-id="${m.id}" novalidate><div class="linha" style="justify-content:flex-start;flex-wrap:wrap;gap:8px 16px">${G.cs.length ? G.cs.map(c => `<label class="marca"><input type="checkbox" value="${c.id}" ${m.carreiras.some(x => x.id === c.id) ? 'checked' : ''}> ${esc(c.nome)}</label>`).join('') : '<small class="suave">Nenhuma carreira criada ainda.</small>'}</div>
+        <div class="linha" style="justify-content:flex-start;margin-top:8px"><button class="botao sec mini" type="submit">Salvar as carreiras</button><small class="suave">Vale na hora para os alunos desta mentoria.</small></div><p class="erro-f" data-erro role="alert"></p></form>`
+        : `<div class="linha" style="justify-content:flex-start;flex-wrap:wrap">${m.carreiras.length ? m.carreiras.map(c => `<span class="chip l">${esc(c.nome)}</span>`).join('') : '<small class="suave">Nenhuma: o aluno vê só os blocos gerais.</small>'}</div>`}
       <h3>Números da casa nesta mentoria</h3>
       <form data-form="casa" data-id="${m.id}" novalidate><div class="grade4">
         ${campo('meta_exame_pct', 'Meta do exame de faixa', '% de acerto', 50, 100)}${campo('semana_cumprida_pct', 'Semana cumprida', '% da carga do aluno', 50, 100)}${campo('video_concluido_pct', 'Vídeo concluído', '% assistido', 50, 100)}
@@ -53,13 +58,29 @@
     const topo = `<div class="topo"><div><div class="rot">Mentorias</div><h1>O que existe e em que estado</h1><p>Existe um só tipo de mentoria, por aulas em blocos. Toda mentoria nasce do edital.</p></div></div>`;
     if (G.erroMs) return topo + `<section class="cartao"><h2>Não deu para carregar as mentorias</h2><p>${esc(G.erroMs)}</p><div><button class="botao pet" data-ac="mt-recarregar">Tentar de novo</button></div></section>`;
     if (!G.ms) return topo + '<p class="espera">Carregando…</p>';
-    return topo + G.ms.map(mentoria).join('') + '<section class="cartao"><div class="nota"><b>Criar e publicar.</b> Criar uma mentoria nova a partir de um edital e publicar uma mentoria para venda ainda não são feitos por esta tela.</div></section>';
+    const carreiras = `<section class="cartao"><div class="linha"><h2>Carreiras</h2><b class="num">${G.cs.length}</b></div>
+      <p class="suave" style="font-size:13.5px">A carreira direciona um bloco de aula a um grupo de mentorias. Exemplo: um bloco sobre a competência da PRF só aparece para as mentorias da carreira PRF. Bloco sem carreira vale para todas.</p>
+      ${G.cs.map(c => `<div class="it" style="grid-template-columns:minmax(0,1fr) auto"><span class="t">${esc(c.nome)}<small>${plural(c.mentorias, 'mentoria', 'mentorias')} · ${plural(c.blocos, 'bloco direcionado', 'blocos direcionados')}</small></span></div>`).join('')}
+      ${adm() ? `<form data-form="carreira-nova" novalidate><div class="linha" style="justify-content:flex-start;gap:8px;margin-top:10px"><input class="busca" name="nome" maxlength="60" placeholder="Nova carreira (ex.: Polícia Civil)" aria-label="Nome da nova carreira" style="max-width:300px"><button class="botao sec mini" type="submit">Criar carreira</button></div><p class="erro-f" data-erro role="alert"></p></form>` : ''}</section>`;
+    return topo + G.ms.map(mentoria).join('') + carreiras + '<section class="cartao"><div class="nota"><b>Criar e publicar.</b> Criar uma mentoria nova a partir de um edital e publicar uma mentoria para venda ainda não são feitos por esta tela.</div></section>';
   };
 
   AO_ENTRAR.geral = carregaGeral;
   AO_ENTRAR.mentorias = carregaMs;
   ACOES['gr-recarregar'] = () => { G.d = null; G.erro = ''; render(); carregaGeral(); };
   ACOES['mt-recarregar'] = () => { G.ms = null; G.erroMs = ''; render(); carregaMs(); };
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.dataset || !['carreiras', 'carreira-nova'].includes(f.dataset.form)) return;
+    e.preventDefault(); if (G.ocupado) return;
+    const erro = f.querySelector('[data-erro]'); erro.textContent = '';
+    G.ocupado = true;
+    try {
+      if (f.dataset.form === 'carreiras') { const r = await gapi('mentoria-carreiras', { mentoria_id: f.dataset.id, carreiras: [...f.querySelectorAll('input:checked')].map(i => i.value) }); torrada(r.mudou ? 'Carreiras salvas. Já valem para os alunos.' : 'Nada mudou.'); }
+      else { const nome = f.querySelector('input').value.trim(); if (!nome) throw new Error('Escreva o nome da carreira.'); await gapi('carreira-criar', { nome }); torrada('Carreira criada.'); }
+      await carregaMs();
+    } catch (x) { erro.textContent = x.message; }
+    G.ocupado = false;
+  });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.dataset || f.dataset.form !== 'casa') return;
     e.preventDefault(); if (G.ocupado) return;

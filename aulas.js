@@ -15,6 +15,9 @@
   const redesenha = () => { if (S.area === 'producao') render(true); };
   const nome = a => `${esc(CURTO[a.disciplina] || a.disciplina)} · ${a.cod && !a.desdobramento ? esc(a.cod) + '. ' : ''}${esc(a.nome)}`;
   const CE = v => v ? 'Certo' : 'Errado';
+  // Para quem o bloco vale: sem carreira, todas as mentorias; com carreira, só as mentorias dela.
+  const valeChip = b => b.carreira ? `<span class="chip l">só ${esc(b.carreira)}</span>` : '<span class="chip v">todas as mentorias</span>';
+  const carreiras = () => (U.dados && U.dados.carreiras) || [];
 
   // Em que etapa o assunto está: a aula em preparo manda; sem ela, vale a que está no ar.
   const etapa = a => a.rascunho ? (a.rascunho.situacao === 'em_revisao' ? 2 : 1) : a.publicada ? 3 : 0;
@@ -39,7 +42,7 @@
       : et === 2 ? `<button class="botao mini" data-ac="au-abrir" data-v="${r.id}">${revisa() ? 'Revisar' : 'Ver a aula'}</button>`
       : `<button class="botao sec mini" data-ac="au-abrir" data-v="${pub.id}">Ver a aula</button>`;
     const texto = et === 0 ? (p ? 'Esperando a geração.' : a.videos > 0 ? 'Hoje o aluno estuda este assunto pela videoaula.' : 'Sem aula e sem videoaula: o assunto está fora do plano.')
-      : et === 3 ? `${plural(pub.blocos, 'bloco', 'blocos')} · ${pub.min} min · versão ${pub.versao}${pub.iniciaram ? ` · ${plural(pub.concluiram, 'aluno concluiu', 'alunos concluíram')} de ${pub.iniciaram}` : ''}`
+      : et === 3 ? `${pub.vale < pub.blocos ? `${pub.vale} de ${pub.blocos} blocos valem para esta mentoria · ${pub.min_vale} min` : `${plural(pub.blocos, 'bloco', 'blocos')} · ${pub.min} min`} · versão ${pub.versao}${pub.iniciaram ? ` · ${plural(pub.concluiram, 'aluno concluiu', 'alunos concluíram')} de ${pub.iniciaram}` : ''}`
       : `${plural(r.blocos, 'bloco', 'blocos')} · ${r.min} min · versão ${r.versao}${pub ? '. A versão anterior segue no ar.' : ''}${et === 1 && p && p.observacao ? '. Devolvida pelo revisor.' : ''}`;
     return `<div class="pc"><b>${nome(a)}</b>
       <span class="linha" style="justify-content:flex-start">${f != null ? `<span class="chip ${FAIXA[f][1]}">${FAIXA[f][0]}</span>` : ''}<span class="chip ${pub ? 'v' : a.videos > 0 ? '' : 'l'}">${pub ? 'aula no ar' : a.videos > 0 ? 'só vídeo' : 'sem explicação'}</span></span>
@@ -66,9 +69,9 @@
   function registroHtml() {
     if (!U.registro.length) return '<p class="suave">Nenhuma ação nas aulas ainda.</p>';
     const N = { 'pedir a aula em blocos': 'Pedido de aula', 'cancelar o pedido da aula': 'Pedido cancelado', 'receber a aula gerada': 'Aula gerada recebida', 'enviar a aula ao revisor': 'Enviada ao revisor', 'devolver a aula para ajuste': 'Devolvida para ajuste',
-      'publicar a aula': 'Aula publicada', 'tirar a aula do ar': 'Aula tirada do ar', 'abrir versão nova da aula': 'Versão nova aberta', 'descartar a aula em preparo': 'Aula em preparo descartada', 'editar bloco da aula': 'Bloco editado' };
+      'publicar a aula': 'Aula publicada', 'tirar a aula do ar': 'Aula tirada do ar', 'abrir versão nova da aula': 'Versão nova aberta', 'descartar a aula em preparo': 'Aula em preparo descartada', 'editar bloco da aula': 'Bloco editado', 'direcionar bloco da aula': 'Bloco direcionado' };
     return `<div class="reg">${U.registro.map(r => { const d = r.depois || {};
-      const extra = [d.versao ? 'versão ' + d.versao : '', d.bloco ? 'bloco ' + d.bloco : '', d.blocos ? plural(d.blocos, 'bloco', 'blocos') : ''].filter(Boolean).join(', ');
+      const extra = [d.versao ? 'versão ' + d.versao : '', d.bloco ? 'bloco ' + d.bloco : '', d.blocos ? plural(d.blocos, 'bloco', 'blocos') : '', d.vale_para ? 'vale para ' + d.vale_para : ''].filter(Boolean).join(', ');
       return `<div>${esc(N[r.acao] || r.acao)}: ${esc(d.assunto)}${extra ? ' (' + esc(extra) + ')' : ''}${d.observacao ? `<br><span class="suave">${esc(d.observacao)}</span>` : ''}<small>${esc(quando(r.criado_em))} · ${esc(String(r.autor).replace('chave:', 'chave da equipe, '))}</small></div>`; }).join('')}</div>`;
   }
 
@@ -98,7 +101,10 @@
         <small class="suave">Negrito, itálico e grifo no texto: &lt;b&gt;, &lt;i&gt; e &lt;mark&gt;. A lei grifada, a peça de explorar e o mapa mudam pela ficha da aula.</small>
         <p class="erro-f" id="be-erro" role="alert"></p><span class="linha" style="justify-content:flex-start;margin-top:8px"><button class="botao pet mini" data-ac="au-salvar" data-v="${b.id}">Salvar o bloco</button><button class="botao sec mini" data-ac="au-desistir">Cancelar</button></span></div>`;
     }
+    const dirige = pode && organiza() && !U.editando;
     return `<div class="sub au-b"><div class="linha"><small class="au-r">Bloco ${k + 1} · ${MOLDE[b.molde]} · ${b.min} min</small>${pode && !U.editando ? `<button class="botao sec mini" data-ac="au-editar" data-v="${b.id}">Editar o texto</button>` : ''}</div>
+      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap">${valeChip(b)}${b.outros_temas.length ? `<span class="chip a">também em ${plural(b.outros_temas.length, 'outro tema', 'outros temas')}</span>` : ''}${dirige ? `<label class="au-dir">Vale para <select data-dir="${b.id}" aria-label="Para quem o bloco ${k + 1} vale"><option value="">Todas as mentorias</option>${carreiras().map(c => `<option value="${c.id}" ${c.id === b.carreira_id ? 'selected' : ''}>Só ${esc(c.nome)}</option>`).join('')}</select></label>` : ''}</div>
+      ${b.outros_temas.length ? `<small class="suave">Este bloco também está na aula de: ${b.outros_temas.map(esc).join('; ')}.${pode ? ' Se você mexer nele aqui, esta aula ganha uma cópia, e a outra aula não muda.' : ''}</small>` : ''}
       <h3>${esc(b.titulo)}</h3>
       ${b.paragrafos.map(p => `<p>${p.texto}</p>${p.outro_jeito ? `<p class="au-oj"><b>De outro jeito.</b> ${p.outro_jeito}</p>` : ''}${p.apostila ? `<p class="au-oj"><b>Na apostila.</b> ${p.apostila}</p>` : ''}${p.cartao ? `<p class="au-ct"><b>Cartão.</b> ${esc(p.cartao.frente)} <b>→</b> ${esc(p.cartao.verso)}</p>` : ''}`).join('')}
       ${leiHtml(b.lei)}${pecaHtml(b)}
@@ -120,8 +126,10 @@
     }
     return `<div class="veu" data-ac="fecha"><div class="folha au-fo" role="dialog" aria-label="Aula em blocos" style="width:min(100%,760px)">
       <div class="linha" style="align-items:flex-start"><div><small>${esc(a.disciplina)} · ${esc(a.assunto)}</small><h2>${esc(f.titulo || a.assunto)}</h2>${f.fonte ? `<small>${esc(f.fonte)}</small>` : ''}</div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
-      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap"><span class="chip ${chip[1]}">${chip[0]}</span><span class="chip">versão ${a.versao}</span><span class="chip">${TAMANHO[f.tamanho]}</span><span class="chip">${plural(f.blocos.length, 'bloco', 'blocos')} · ${min} min</span>${a.revisada_por ? `<small class="suave">aprovada por ${esc(a.revisada_por)} em ${esc(quando(a.publicada_em))}</small>` : ''}</div>
+      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap"><span class="chip ${chip[1]}">${chip[0]}</span><span class="chip">versão ${a.versao}</span><span class="chip">${TAMANHO[f.tamanho]}</span><span class="chip">${plural(f.blocos.length, 'bloco', 'blocos')} · ${min} min</span>${f.blocos.some(b => b.carreira) ? `<span class="chip l">${plural(f.blocos.filter(b => b.carreira).length, 'bloco direcionado', 'blocos direcionados')}</span>` : ''}${a.revisada_por ? `<small class="suave">aprovada por ${esc(a.revisada_por)} em ${esc(quando(a.publicada_em))}</small>` : ''}</div>
       ${obs && sit === 'rascunho' ? `<p class="nota"><b>Devolvida pelo revisor.</b> ${esc(obs)}</p>` : ''}
+      <p class="nota"><b>Uma aula, várias mentorias.</b> O bloco marcado "todas as mentorias" aparece para qualquer mentoria que tenha este assunto no edital. O bloco marcado com uma carreira só aparece para as mentorias dela.</p>
+      ${pode && a.tem_no_ar ? '<p class="nota"><b>Versão nova.</b> Os blocos são os mesmos da aula que está no ar. O bloco que você mexer ganha uma cópia só nesta versão. Os outros continuam os mesmos, com os cartões e as respostas que os alunos já deram.</p>' : ''}
       ${f.blocos.map((b, k) => blocoHtml(b, k, pode)).join('')}
       <div class="sub au-b"><small class="au-r">Mapa mental</small><ul class="au-mm"><li><b>${esc(f.titulo || a.assunto)}</b><ul>${f.mapa.ramos.map(noHtml).join('')}</ul></li></ul>${f.lembrete ? `<p class="au-ct"><b>Para lembrar na prova.</b> ${esc(f.lembrete.frase)}${f.lembrete.nota ? ' · ' + esc(f.lembrete.nota) : ''}</p>` : ''}</div>
       ${!revisa() && (sit === 'rascunho' || sit === 'em_revisao') ? '<p class="nota"><b>Revisão.</b> Editar, devolver e publicar ficam com o nome de quem revisou, então só aparecem para quem entra com o próprio login.</p>' : ''}
@@ -167,10 +175,17 @@
     if (!obs) { document.getElementById('au-obs-erro').textContent = 'Escreva o que precisa mudar na aula.'; return; }
     U.devolvendo = false; await faz('devolver', { aula_id: v, observacao: obs }, 'Aula devolvida para ajuste.');
   };
-  ACOES['au-retirar'] = v => { if (confirm('Tirar esta aula do ar? O assunto volta a depender da videoaula, e quem estava no meio da aula perde o lugar onde parou.')) faz('retirar', { aula_id: v }, 'Aula tirada do ar.', 'fecha'); };
-  ACOES['au-nova'] = async v => { const r = await faz('nova-versao', { assunto_id: v }, 'Versão nova aberta. A aula que está no ar não muda até a nova ser publicada.', 'fecha'); if (r && r.aula_id) abre(r.aula_id); };
+  ACOES['au-retirar'] = v => { if (confirm('Tirar esta aula do ar? O assunto volta a depender da videoaula, em todas as mentorias que têm este assunto.')) faz('retirar', { aula_id: v }, 'Aula tirada do ar.', 'fecha'); };
+  ACOES['au-nova'] = async v => { const r = await faz('nova-versao', { assunto_id: v }, 'Versão nova aberta, com os mesmos blocos. A aula que está no ar não muda até a nova ser publicada.', 'fecha'); if (r && r.aula_id) abre(r.aula_id); };
   ACOES['au-editar'] = v => { U.editando = v; desenhaFolha(); const c = document.getElementById('be-t'); if (c) c.focus(); };
   ACOES['au-desistir'] = () => { U.editando = null; desenhaFolha(); };
+  document.addEventListener('change', async e => {
+    const id = e.target.dataset && e.target.dataset.dir; if (!id || U.ocupado) return;
+    U.ocupado = true;
+    try { const r = await uapi('bloco-direcionar', { bloco_id: id, carreira_id: e.target.value || null }); torrada(!r.mudou ? 'Nada mudou.' : r.copia ? 'Direção salva. Esta aula ganhou uma cópia do bloco.' : 'Direção salva.'); } catch (x) { torrada(x.message); }
+    U.ocupado = false;
+    await carrega(); if (U.aberto && S.folha) await abre(U.aberto, true);
+  });
   ACOES['au-salvar'] = async v => {
     if (U.ocupado) return;
     const b = U.ficha.ficha.blocos.find(x => x.id === v), val = id => document.getElementById(id).value;
@@ -178,7 +193,7 @@
     const campos = { titulo: val('be-t'), min: parseInt(val('be-m'), 10), pergunta: perg('be-q1'), segunda: perg('be-q2'),
       paragrafos: b.paragrafos.map((p, j) => ({ texto: val('be-p' + j), outro_jeito: val('be-o' + j), apostila: val('be-a' + j), cartao: { frente: val('be-f' + j), verso: val('be-v' + j) } })) };
     U.ocupado = true;
-    try { await uapi('bloco-editar', { bloco_id: v, campos }); U.editando = null; U.ocupado = false; torrada('Bloco salvo.'); await carrega(); await abre(U.aberto, true); }
+    try { const r = await uapi('bloco-editar', { bloco_id: v, campos }); U.editando = null; U.ocupado = false; torrada(r.copia ? 'Bloco salvo. Esta aula ganhou uma cópia dele; a outra aula não mudou.' : 'Bloco salvo.'); await carrega(); await abre(U.aberto, true); }
     catch (e) { U.ocupado = false; const el = document.getElementById('be-erro'); if (el) el.textContent = e.message; }
   };
 })();
