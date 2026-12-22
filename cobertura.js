@@ -38,7 +38,7 @@
   }
 
   TELAS.cobertura = function () {
-    const topo = m => `<div class="topo"><div><div class="rot">Cobertura</div><h1>O que cada assunto do edital já tem</h1><p>Um assunto entra no plano do aluno quando tem explicação (aula em blocos ou videoaula) e o pacote completo${m ? `: ${plural(m.perguntas, 'pergunta', 'perguntas')}, ${plural(m.cartoes, 'cartão', 'cartões')} e ${plural(m.questoes, 'questão', 'questões')}` : ''}.</p></div></div>`;
+    const topo = m => `<div class="topo"><div><div class="rot">Cobertura</div><h1>O que cada assunto do edital já tem</h1><p>Um assunto entra no plano do aluno quando tem explicação (aula em blocos ou videoaula) e o pacote completo${m ? `: ${plural(m.perguntas, 'pergunta', 'perguntas')}, ${plural(m.cartoes, 'cartão', 'cartões')} e ${plural(m.questoes, 'questão', 'questões')}` : ''}. O conteúdo é produzido no painel geral e vale para todas as mentorias que usam o tema.</p></div><button class="botao" data-ac="cb-ir" data-v="producao">Produzir o que falta</button></div>`;
     if (C.erro) return topo() + `<section class="cartao"><h2>Não deu para carregar a cobertura</h2><p>${esc(C.erro)}</p><div><button class="botao pet" data-ac="cb-recarregar">Tentar de novo</button></div></section>`;
     if (!C.dados) return topo() + '<p class="espera">Carregando a cobertura…</p>';
     const A = C.dados.assuntos, sit = A.map(a => [a, situacao(a)]);
@@ -96,5 +96,6 @@
     if (!C.detalhe[v]) { try { C.detalhe[v] = await capi('assunto', { assunto_id: v }); } catch (e) { torrada(e.message); return; } }
     if (C.aberto === v && S.folha) desenhaFolha();
   };
-  ACOES['cb-ir'] = v => { fechaFolha(); const b = document.querySelector(`#nav button[data-v="${v}"]`); if (b) b.click(); };
+  // Produção, videoaulas e provas são do painel geral: o botão leva para lá, já mostrando só o que esta mentoria usa.
+  ACOES['cb-ir'] = v => { fechaFolha(); if (DA_CASA.includes(v)) paraCasa(v); else { const b = document.querySelector(`#nav button[data-v="${v}"]`); if (b) b.click(); } };
 })();

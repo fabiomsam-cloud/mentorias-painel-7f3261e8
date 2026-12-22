@@ -3,8 +3,8 @@
 (function () {
   const A = { aba: 'fila', resumo: null, erro: '', lista: null, total: 0, pagina: 0, busca: '', pasta: '', pastas: [], assuntos: null, registro: [], ocupado: false, folha: null,
     imp: { linhas: null, cab: [], mapa: {}, arquivo: '', msg: '', erro: '', ocupado: false } };
-  const aapi = (acao, dados) => api(acao, Object.assign({ mentoria: CONFIG.mentoria }, dados || {}), 'acervo');
-  const ABAS = [['fila', 'Proposta da IA', 'fila'], ['ligadas', 'Ligadas', 'ligadas'], ['sem', 'Sem proposta', 'sem'], ['fora', 'Fora da mentoria', 'fora']];
+  const aapi = (acao, dados) => api(acao, Object.assign({ mentoria: mentAlvo() }, dados || {}), 'acervo');
+  const ABAS = [['fila', 'Proposta da IA', 'fila'], ['ligadas', 'Ligadas', 'ligadas'], ['sem', 'Sem proposta', 'sem'], ['fora', 'Deixadas de fora', 'fora']];
   const CAMPOS = [['titulo', 'Título da aula', /t[ií]tulo|nome|title|name/i], ['smartplayer_id', 'Código no Smart Player', /c[oó]digo|code|id\b|embed/i], ['pasta', 'Pasta', /pasta|folder|m[oó]dulo|categoria/i], ['duracao', 'Duração', /dura[cç][aã]o|duration|tempo/i], ['professor', 'Professor', /professor|autor|teacher/i]];
   const podeDecidir = () => eu().modo === 'login';
   const redesenha = () => { if (S.area === 'acervo') render(true); };
@@ -31,7 +31,7 @@
     const prop = v.ligacoes.filter(l => !l.confirmada), conf = v.ligacoes.filter(l => l.confirmada);
     const nome = l => `<b>${esc(CURTO[l.disciplina] || l.disciplina)} · ${esc(l.nome)}</b>`;
     let para, ac = '';
-    if (v.situacao === 'fora_do_edital') para = '<span class="para" style="background:var(--cinza-2)">Fora da mentoria: não casa com o edital.</span>';
+    if (v.situacao === 'fora_do_edital') para = '<span class="para" style="background:var(--cinza-2)">Deixada de fora: não casa com nenhum tema.</span>';
     else if (!v.ligacoes.length) para = '<span class="para" style="background:var(--cinza-2)">Sem proposta de ligação ainda.</span>';
     else para = `<span class="para">${prop.length ? `<small>A IA propõe ligar a</small><br>${prop.map(l => nome(l) + confChip(l.confianca)).join('<br>')}` : ''}${prop.length && conf.length ? '<br>' : ''}${conf.length ? `<small>${prop.length ? 'Já ligada a' : 'Ligada a'}</small><br>${conf.map(l => nome(l) + (l.confirmada_por ? ` <small>por ${esc(l.confirmada_por)}</small>` : '')).join('<br>')}` : ''}</span>`;
     if (podeDecidir()) {
@@ -162,15 +162,15 @@
         : r.acao === 'aprovar ligações de confiança alta' ? `${plural(d.ligacoes || 0, 'ligação aprovada', 'ligações aprovadas')} de uma vez, em ${plural(d.aulas || 0, 'aula', 'aulas')} (confiança alta)`
         : r.acao === 'aprovar ligações da videoaula' ? `Ligações aprovadas: ${esc(d.titulo)}`
         : r.acao === 'ligar videoaula à mão' ? `Ligada à mão a ${plural(d.assuntos || 0, 'assunto', 'assuntos')}: ${esc(d.titulo)}`
-        : r.acao === 'deixar videoaula fora da mentoria' ? `Deixada fora da mentoria: ${esc(d.titulo)}`
-        : r.acao === 'voltar videoaula para a mentoria' ? `Voltou para a mentoria: ${esc(d.titulo)}`
+        : r.acao === 'deixar videoaula fora da mentoria' ? `Deixada de fora: ${esc(d.titulo)}`
+        : r.acao === 'voltar videoaula para a mentoria' ? `Voltou para o acervo: ${esc(d.titulo)}`
         : r.acao === 'desfazer ligações da videoaula' ? `Ligações desfeitas: ${esc(d.titulo)}`
         : esc(r.acao);
       return `<div>${o}<small>${esc(quando(r.criado_em))} · ${esc(String(r.autor).replace('chave:', 'chave da equipe, '))}</small></div>`;
     }).join('')}</div>`;
   }
   TELAS.acervo = function () {
-    const topo = `<div class="topo"><div><div class="rot">Acervo</div><h1>Videoaulas casadas com o edital</h1><p>Para cada assunto do edital, o acervo oferece o que serve. A aula entra inteira e pode ser ligada a vários assuntos. Videoaula que não casa com nenhuma linha fica fora da mentoria.</p></div><button class="botao sec" data-ac="ac-aba" data-v="trazer">Trazer lista do Smart Player</button></div>`;
+    const topo = `<div class="topo"><div><div class="rot">Videoaulas</div><h1>Videoaulas ligadas aos temas da biblioteca</h1><p>O acervo de videoaulas é um só, da casa. Cada aula entra inteira e pode ser ligada a vários temas; a ligação vale para todas as mentorias que usam o tema. Videoaula que não casa com nenhum tema fica de fora.</p></div><button class="botao sec" data-ac="ac-aba" data-v="trazer">Trazer lista do Smart Player</button></div>`;
     if (A.erro) return topo + `<section class="cartao"><h2>Não deu para carregar o acervo</h2><p>${esc(A.erro)}</p><div><button class="botao pet" data-ac="ac-recarregar">Tentar de novo</button></div></section>`;
     if (!A.resumo) return topo + '<p class="espera">Carregando o acervo…</p>';
     const r = A.resumo;
@@ -196,8 +196,8 @@
   ACOES['ac-recarregar'] = () => { A.resumo = null; A.erro = ''; render(); recarrega(); };
   ACOES['ac-pag'] = v => { A.pagina = Math.max(0, A.pagina + (+v)); A.lista = null; redesenha(); carregaLista(); };
   ACOES['ac-aprovar'] = v => decide('aula-aprovar', v, 'Ligação aprovada com o seu nome.');
-  ACOES['ac-fora'] = v => decide('aula-fora', v, 'A aula ficou fora da mentoria.');
-  ACOES['ac-voltar'] = v => decide('aula-voltar', v, 'A aula voltou para a mentoria.');
+  ACOES['ac-fora'] = v => decide('aula-fora', v, 'A aula ficou de fora.');
+  ACOES['ac-voltar'] = v => decide('aula-voltar', v, 'A aula voltou para o acervo.');
   ACOES['ac-desfazer'] = v => decide('aula-desfazer', v, 'Ligação desfeita. A aula voltou para a fila.');
   ACOES['ac-trocar'] = v => abreFolhaAula(v);
   ACOES['ac-trazer'] = trazer;

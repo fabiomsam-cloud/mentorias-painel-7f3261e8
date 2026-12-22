@@ -370,3 +370,10 @@ a.botao { text-decoration: none; }
 .dobra[open] > summary::before { content: "−"; }
 .dobra[open] > summary { margin-bottom: 10px; }
 @media (max-width: 760px) { .ml > button { grid-template-columns: minmax(0, 1fr) auto; } .ml .e { grid-column: 1; } .ml .p { grid-column: 1 / -1; } .ml .a { grid-row: 1; grid-column: 2; } }
+
+/* Painel geral: filtro por mentoria nas áreas de conteúdo */
+.filtro-m { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; padding: 9px 12px; background: #fff; border: 1px solid var(--linha); border-radius: 10px; }
+.filtro-m label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--suave); }
+.filtro-m select { font: 500 14px/1.3 var(--corpo); color: var(--texto); padding: 7px 9px; border: 1.5px solid var(--borda); border-radius: 8px; background: #fff; max-width: 340px; }
+.pc small.uso { color: var(--azul-forte); font-weight: 500; }
+.it.bib-t .ac { flex-wrap: wrap; max-width: 420px; }

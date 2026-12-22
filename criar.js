@@ -201,9 +201,9 @@
     if (!e.edital) return '<section class="cartao"><p class="suave">Este passo abre depois da ficha do edital.</p></section>';
     return `<section class="cartao"><h2>Provas da banca ${esc(e.edital.banca)}</h2>
       <div class="meds dois-m"><div class="${n.provas_da_banca ? 'dest' : 'al'}"><b class="num">${n.provas_da_banca}</b><span>${n.provas_da_banca === 1 ? 'prova conferida' : 'provas conferidas'} desta banca</span></div><div><b class="num">${n.provas_enviadas}</b><span>${n.provas_enviadas === 1 ? 'prova enviada' : 'provas enviadas'} desta banca</span></div></div>
-      <p class="suave" style="font-size:13.5px">É das provas reais da banca que saem a frequência de cada tema, a ordem do plano do aluno e as questões no formato dela. Sem prova conferida, o plano segue a ordem do edital e o Raio-X fica vazio. O envio e a conferência são feitos na área Provas.</p>
+      <p class="suave" style="font-size:13.5px">É das provas reais da banca que saem a frequência de cada tema, a ordem do plano do aluno e as questões no formato dela. Sem prova conferida, o plano segue a ordem do edital e o Raio-X fica vazio. O envio e a conferência são feitos na área Provas, do painel geral: a prova enviada serve a todas as mentorias da mesma banca.</p>
       <p class="nota"><b>Separação das questões.</b> Nesta versão a equipe envia o caderno e o gabarito, e a separação das questões por tema ainda entra pelo administrador. A separação automática pela plataforma é a próxima entrega.</p>
-      <div><button class="botao sec mini" data-ac="cm-ir" data-v="provas">Abrir a área Provas desta mentoria</button></div></section>`;
+      <div><button class="botao sec mini" data-ac="cm-ir" data-v="provas">Abrir as Provas, no painel geral</button></div></section>`;
   }
   function passoConteudo() {
     const e = C.e, n = e.numeros;
@@ -212,8 +212,8 @@
     return `<section class="cartao"><div class="linha"><h2>O que já está pronto e o que falta produzir</h2><b class="num">${n.prontos} de ${n.temas} temas prontos para o plano</b></div>
       <div class="trilho v"><b style="width:${Math.round(n.prontos / n.temas * 100)}%"></b></div>
       <div class="meds"><div class="dest"><b class="num">${n.de_outras}</b><span>${n.de_outras === 1 ? 'tema que outra mentoria também usa' : 'temas que outra mentoria também usa'}: o que for produzido vale para as duas</span></div><div><b class="num">${n.com_aula}</b><span>${n.com_aula === 1 ? 'tema com aula em blocos no ar' : 'temas com aula em blocos no ar'}</span></div><div><b class="num">${n.so_video}</b><span>${n.so_video === 1 ? 'tema só com videoaula' : 'temas só com videoaula'}</span></div><div class="${semExp ? 'al' : ''}"><b class="num">${semExp}</b><span>${semExp === 1 ? 'tema sem explicação nenhuma' : 'temas sem explicação nenhuma'}</span></div></div>
-      <p class="suave" style="font-size:13.5px">Tema pronto para o plano é o que tem explicação (aula ou videoaula) e o pacote aprovado: perguntas, cartões e questões no formato desta banca (${esc(FORMATO[e.edital.formato_questoes]).toLowerCase()}). O pedido de aula e de pacote é feito na área Produção, na ordem do que mais cai.</p>
-      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><button class="botao sec mini" data-ac="cm-ir" data-v="cobertura">Abrir a Cobertura desta mentoria</button><button class="botao sec mini" data-ac="cm-ir" data-v="producao">Abrir a Produção desta mentoria</button></div></section>`;
+      <p class="suave" style="font-size:13.5px">Tema pronto para o plano é o que tem explicação (aula ou videoaula) e o pacote aprovado: perguntas, cartões e questões no formato desta banca (${esc(FORMATO[e.edital.formato_questoes]).toLowerCase()}). O pedido de aula e de pacote é feito na Produção, do painel geral: o que for produzido vale para todas as mentorias que usam o tema.</p>
+      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><button class="botao sec mini" data-ac="cm-ir" data-v="cobertura">Abrir a Cobertura desta mentoria</button><button class="botao sec mini" data-ac="cm-ir" data-v="producao">Produzir o que falta, no painel geral</button></div></section>`;
   }
   function passoPublicar() {
     const e = C.e, n = e.numeros, f = feitos(e), pub = e.mentoria.situacao === 'publicada';
@@ -263,7 +263,7 @@
   ACOES['cm-recarregar'] = () => { C.erro = ''; render(); carrega(); };
   ACOES['cm-passo'] = v => { C.passo = +v; C.trocando = null; C.novo = null; render(); if (C.passo === 2 && C.disc) carregaGrupos(C.disc); };
   ACOES['cm-disc'] = v => carregaGrupos(v);
-  ACOES['cm-ir'] = v => trocaMentoria(CONFIG.mentoria, v);
+  ACOES['cm-ir'] = v => DA_CASA.includes(v) ? paraCasa(v) : trocaMentoria(CONFIG.mentoria, v);
   ACOES['cm-enviar'] = () => {
     const arq = document.getElementById('cm-arq').files[0], colado = document.getElementById('cm-txt').value, cargo = document.getElementById('cm-cargo').value.trim(), erro = document.getElementById('cm-erro');
     if (!arq && colado.trim().length < 2000) { erro.textContent = 'Escolha o arquivo do edital ou cole o texto dele.'; return; }

@@ -89,15 +89,35 @@ async function api(acao, dados, funcao) {
   return j;
 }
 
+// O conteúdo é da casa: biblioteca, produção, videoaulas e provas ficam no painel geral e servem a todas as mentorias.
+// Dentro da mentoria fica só o que é dela: o edital, o que falta para ela, os alunos e as configurações.
 const AREAS = NA_CASA
-  ? [['mentorias', 'Mentorias', ''], ['biblioteca', 'Biblioteca', 'Acervo geral'], ['equipe', 'Equipe', 'Casa'], ['comercial', 'Comercial', 'Casa'], ['marketing', 'Marketing', 'Casa']]
+  ? [['mentorias', 'Mentorias', ''],
+    ['biblioteca', 'Biblioteca', 'Conteúdo da casa'], ['producao', 'Produção', 'Conteúdo da casa'], ['acervo', 'Videoaulas', 'Conteúdo da casa'], ['provas', 'Provas', 'Conteúdo da casa'],
+    ['equipe', 'Equipe', 'Casa'], ['comercial', 'Comercial', 'Casa'], ['marketing', 'Marketing', 'Casa']]
   : [['geral', 'Visão geral', ''], ['criacao', 'Passos da criação', ''],
-    ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'], ['acervo', 'Acervo', 'Conteúdo'], ['provas', 'Provas', 'Conteúdo'], ['producao', 'Produção', 'Conteúdo'],
+    ['edital', 'Edital', 'Conteúdo'], ['cobertura', 'Cobertura', 'Conteúdo'],
     ['simulados', 'Simulados', 'Alunos'], ['alunos', 'Alunos', 'Alunos'], ['comunidade', 'Comunidade', 'Alunos'], ['anne', 'Anne', 'Alunos'],
     ['ajustes', 'Configurações', 'Mentoria']];
-const NO_AR = NA_CASA ? ['mentorias', 'biblioteca', 'equipe'] : ['geral', 'criacao', 'edital', 'cobertura', 'acervo', 'provas', 'producao', 'simulados', 'alunos', 'comunidade', 'anne', 'ajustes'];
+const NO_AR = NA_CASA ? ['mentorias', 'biblioteca', 'producao', 'acervo', 'provas', 'equipe'] : ['geral', 'criacao', 'edital', 'cobertura', 'simulados', 'alunos', 'comunidade', 'anne', 'ajustes'];
 // Áreas que só fazem sentido depois que a mentoria tem a ficha do edital.
-const PEDE_EDITAL = ['geral', 'edital', 'cobertura', 'acervo', 'provas', 'producao', 'simulados', 'alunos', 'comunidade', 'anne'];
+const PEDE_EDITAL = ['geral', 'edital', 'cobertura', 'simulados', 'alunos', 'comunidade', 'anne'];
+// Áreas do painel geral em que dá para ver a casa inteira ou só o que uma mentoria usa.
+const DA_CASA = ['biblioteca', 'producao', 'acervo', 'provas'], COM_FILTRO = ['producao', 'acervo', 'provas'];
+let FILTRO = '', BUSCA = '';
+try { if (NA_CASA) FILTRO = localStorage.getItem('painel-filtro') || ''; } catch (e) {}
+// A mentoria a que o pedido se refere: dentro de uma, ela; no painel geral, a do filtro (ou nenhuma, que é a casa inteira).
+const mentAlvo = () => NA_CASA ? (FILTRO || null) : CONFIG.mentoria;
+const passaBusca = a => { const q = sem(BUSCA.trim()); return !q || sem(a.disciplina + ' ' + a.nome).includes(q); };
+function guardaFiltro(slug) { try { if (slug) localStorage.setItem('painel-filtro', slug); else localStorage.removeItem('painel-filtro'); } catch (e) {} }
+// De dentro de uma mentoria para uma área do painel geral, já mostrando só o que essa mentoria usa.
+function paraCasa(area) { guardaFiltro(CONFIG.mentoria); trocaMentoria('', area); }
+function filtroHtml() {
+  const ms = (S.ments || []).filter(m => m.tem_edital), comBusca = S.area === 'producao';
+  return `<div class="filtro-m"><label>Mostrar <select id="filtro-ment" aria-label="Mostrar a casa inteira ou o que uma mentoria usa"><option value="">A casa inteira</option>${ms.map(m => `<option value="${esc(m.slug)}" ${m.slug === FILTRO ? 'selected' : ''}>Só o que usa: ${esc(m.nome)}</option>`).join('')}</select></label>
+    ${comBusca ? `<input class="busca" id="filtro-busca" type="search" placeholder="Procurar tema ou disciplina" aria-label="Procurar tema ou disciplina" value="${esc(BUSCA)}" style="max-width:300px">` : ''}
+    ${FILTRO ? '<button class="sair" style="margin:0" data-ac="filtro-limpa">ver a casa inteira</button>' : ''}</div>`;
+}
 // Quem vê cada área que já está no ar. Cada pessoa vê só as áreas do seu perfil. A lista de mentorias é a entrada de todos.
 const QUEM_VE = { edital: ['administrador', 'pedagogico'], cobertura: ['administrador', 'pedagogico'], acervo: ['administrador', 'pedagogico'], provas: ['administrador', 'pedagogico', 'revisor'], producao: ['administrador', 'pedagogico', 'revisor'], biblioteca: ['administrador', 'pedagogico', 'revisor'], simulados: ['administrador', 'pedagogico'], alunos: ['administrador', 'pedagogico', 'atendimento'], comunidade: ['administrador', 'pedagogico', 'atendimento'], anne: ['administrador', 'pedagogico', 'revisor', 'atendimento'], criacao: ['administrador', 'pedagogico'], ajustes: ['administrador', 'pedagogico'], equipe: ['administrador'] };
 const TELAS = {}, AO_ENTRAR = {}, ACOES = {}, SELOS = {}; // cada área registra a sua tela, a carga de dados, as ações e o selo do menu
@@ -108,7 +128,7 @@ const FORMATO = { certo_errado: 'Certo ou errado', multipla_escolha: 'Múltipla 
 const PERFIL = { administrador: 'Administrador', pedagogico: 'Pedagógico', revisor: 'Revisor', marketing: 'Marketing', comercial: 'Comercial', atendimento: 'Atendimento' };
 const CAMPO = { subitem: 'subitem', cod_subitem: 'código do subitem', lei_ligada: 'lei ligada', tipo: 'tipo', observacao: 'observação' };
 
-const S = { semEdital: false, tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : NO_AR[0], ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
+const S = { ments: null, semEdital: false, tela: 'app', area: NO_AR.includes(location.hash.slice(1)) ? location.hash.slice(1) : NO_AR[0], ed: null, erro: '', disc: null, linhas: {}, erroLinhas: '', busca: '', soFalta: false, folha: null, salvando: false, registro: [], conviteOk: false };
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -305,7 +325,7 @@ function render(manter) {
   else if (S.erro) app.innerHTML = `<section class="cartao"><h2>Não deu para abrir o painel</h2><p>${esc(S.erro)}</p><div><button class="botao pet" data-ac="recarregar">Tentar de novo</button></div></section>`;
   else if (!S.ed) app.innerHTML = '<p class="espera">Carregando…</p>';
   else if (!podeVer(S.area)) app.innerHTML = '<section class="cartao"><h2>Seu perfil ainda não tem área no ar</h2><p class="suave">As áreas do seu perfil ainda estão em construção. Quando a primeira entrar no ar, ela aparece no menu ao lado.</p></section>';
-  else app.innerHTML = (TELAS[S.area] || telaEdital)();
+  else app.innerHTML = (NA_CASA && COM_FILTRO.includes(S.area) ? filtroHtml() : '') + (TELAS[S.area] || telaEdital)();
   if (manter) window.scrollTo(0, y);
   if (S.tela !== 'app') { const c = app.querySelector('input'); if (c) c.focus(); }
 }
@@ -328,7 +348,11 @@ async function inicio() {
   if (!SESSAO && !semLogin()) { S.tela = 'login'; render(); return; }
   S.tela = 'app'; render();
   try {
-    if (NA_CASA) { const r = await api('eu'); S.ed = { eu: r.eu, edital: null, blocos: [], disciplinas: [] }; }
+    if (NA_CASA) {
+      const r = await api('eu'); S.ed = { eu: r.eu, edital: null, blocos: [], disciplinas: [] };
+      // As mentorias do filtro. Se a do filtro guardado não existe mais, o filtro sai.
+      api('seletor', null, 'geral').then(x => { S.ments = x.mentorias; if (FILTRO && !S.ments.some(m => m.slug === FILTRO)) { guardaFiltro(''); location.reload(); return; } if (COM_FILTRO.includes(S.area)) render(true); }, () => {});
+    }
     else S.ed = await api('edital', { mentoria: CONFIG.mentoria });
   } catch (e) {
     if (S.tela !== 'app') return;
@@ -427,6 +451,8 @@ document.addEventListener('click', e => {
   else if (ac === 'salvar-assunto') salvarAssunto();
   else if (ac === 'casa') trocaMentoria('');
   else if (ac === 'entrar') trocaMentoria(v, b.dataset.a || '');
+  else if (ac === 'filtro-limpa') { guardaFiltro(''); location.reload(); }
+  else if (ac === 'area' && !NA_CASA && DA_CASA.includes(v)) paraCasa(v);
   else if (ac === 'area') { if (!S.ed || S.tela !== 'app' || v === S.area || !podeVer(v) || !NO_AR.includes(v) || (S.semEdital && PEDE_EDITAL.includes(v))) return; S.area = v; try { history.replaceState(null, '', location.pathname + location.search + '#' + v); } catch (x) {} fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); }
   else if (ACOES[ac]) ACOES[ac](v, b, e);
 });
@@ -434,7 +460,13 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'f-login') { e.preventDefault(); entrar(); }
   else if (e.target.id === 'f-convite') { e.preventDefault(); criarSenha(); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'busca') { S.busca = e.target.value; redesenhaLista(); } });
+document.addEventListener('input', e => {
+  if (e.target.id === 'busca') { S.busca = e.target.value; redesenhaLista(); }
+  // A busca do painel geral redesenha a área e devolve o cursor ao campo.
+  else if (e.target.id === 'filtro-busca') { BUSCA = e.target.value; render(true); const i = document.getElementById('filtro-busca'); if (i) { i.focus(); i.setSelectionRange(BUSCA.length, BUSCA.length); } }
+});
+// Trocar o filtro recarrega a página: cada área guarda os dados que já buscou, e eles são da mentoria anterior.
+document.addEventListener('change', e => { if (e.target.id === 'filtro-ment') { guardaFiltro(e.target.value); location.reload(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.folha) fechaFolha(); });
 // Endereço com a área (#provas, #acervo, #cobertura) aberto ou trocado com a página já carregada.
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (NO_AR.includes(v) && v !== S.area && S.ed && S.tela === 'app' && podeVer(v) && !(S.semEdital && PEDE_EDITAL.includes(v))) { S.area = v; fechaFolha(); render(); if (AO_ENTRAR[v]) AO_ENTRAR[v](); } });

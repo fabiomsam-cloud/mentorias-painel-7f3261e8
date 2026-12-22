@@ -35,11 +35,17 @@
   }
   function temaHtml(t) {
     const au = t.aula, ab = B.aberto === t.id;
-    const estado = au ? `<span class="chip v">aula no ar</span>` : t.videos > 0 ? '<span class="chip">só vídeo</span>' : '<span class="chip l">sem explicação</span>';
+    const estado = (au ? `<span class="chip v">aula no ar</span>` : t.videos > 0 ? '<span class="chip">só vídeo</span>' : '<span class="chip l">sem explicação</span>')
+      + (t.preparo ? `<span class="chip a">${t.preparo === 'em_revisao' ? 'aula em revisão' : 'aula em preparo'}</span>` : t.pedido ? '<span class="chip a">aula pedida</span>' : '');
+    // O que dá para fazer com o tema daqui mesmo, sem abrir mentoria nenhuma.
+    const org = eu().perfis.some(p => p === 'administrador' || p === 'pedagogico');
+    const fazer = (t.preparo ? `<button class="botao sec mini" data-ac="au-abrir" data-v="${t.preparo_id}">Abrir a aula em preparo</button>`
+        : !au && org ? `${t.pedido ? '' : `<button class="botao sec mini" data-ac="bib-pedir" data-v="${t.id}">Pedir aula à IA</button>`}<button class="botao sec mini" data-ac="bib-montar" data-v="${t.id}">Montar com blocos</button>` : '')
+      + `<button class="botao sec mini" data-ac="au-na-fila" data-v="${esc(t.nome)}">Ver na Produção</button>`;
     const pecas = [au ? `${plural(au.blocos, 'bloco', 'blocos')}${au.direcionados ? ', ' + au.direcionados + (au.direcionados === 1 ? ' direcionado' : ' direcionados') : ''}` : '', plural(t.perguntas, 'pergunta', 'perguntas'), plural(t.cartoes, 'cartão', 'cartões'),
       `${t.questoes_ce} ${t.questoes_ce === 1 ? 'questão' : 'questões'} de certo ou errado`, `${t.questoes_me} de múltipla escolha`].filter(Boolean).join(' · ');
     return `<div class="it bib-t"><span class="t">${esc(t.nome)}<small>${pecas}</small><small>${t.mentorias.length ? 'Usado em: ' + t.mentorias.map(esc).join(', ') : 'Nenhuma mentoria usa este tema ainda.'}</small></span>
-      <span class="ac">${estado}${au ? `<button class="botao sec mini" data-ac="bib-tema" data-v="${t.id}" aria-expanded="${ab}">${ab ? 'Fechar os blocos' : 'Ver os blocos'}</button>` : ''}</span>
+      <span class="ac">${estado}${au ? `<button class="botao sec mini" data-ac="bib-tema" data-v="${t.id}" aria-expanded="${ab}">${ab ? 'Fechar os blocos' : 'Ver os blocos'}</button>` : ''}${fazer}</span>
       ${ab ? blocosHtml(t.id) : ''}</div>`;
   }
 
@@ -50,6 +56,7 @@
     const ds = d.disciplinas, soma = k => ds.reduce((s, x) => s + x[k], 0), temas = B.temas[B.disc];
     return topo + `
       <section class="cartao"><div class="meds"><div class="dest"><b class="num">${soma('temas')}</b><span>temas na biblioteca, em ${plural(ds.length, 'disciplina', 'disciplinas')}</span></div><div><b class="num">${soma('com_aula')}</b><span>${soma('com_aula') === 1 ? 'tema com aula em blocos no ar' : 'temas com aula em blocos no ar'}</span></div><div><b class="num">${soma('blocos')}</b><span>blocos no ar</span></div><div><b class="num">${d.carreiras.length}</b><span>${d.carreiras.length === 1 ? 'carreira' : 'carreiras'} para direcionar bloco${d.carreiras.length ? ': ' + d.carreiras.map(c => esc(c.nome)).join(', ') : ''}</span></div></div>
+        <p class="nota"><b>Produzir daqui.</b> Cada tema tem os botões para pedir a aula, montar com blocos de outras aulas ou abrir a fila da Produção já no tema. Não é preciso abrir nenhuma mentoria: o que for publicado vale para todas as que usam o tema.</p>
         <p class="nota"><b>Como uma mentoria nova aproveita isto.</b> Quando o edital dela pede um tema que já está aqui, a aula, os cartões e as perguntas já valem para ela. As questões entram pelo formato da banca: a mentoria de certo ou errado só usa as de certo ou errado, e a de múltipla escolha, as de múltipla escolha.</p></section>
       <section class="cartao">
         <div class="linha"><h2>Temas por disciplina</h2><small class="suave">Os números são do acervo, não de uma mentoria.</small></div>
@@ -62,4 +69,9 @@
   ACOES['bib-recarregar'] = () => { B.d = null; B.erro = ''; B.temas = {}; B.blocos = {}; render(); carrega(); };
   ACOES['bib-disc'] = v => carregaTemas(v);
   ACOES['bib-tema'] = v => abreTema(v);
+  // Pedir e montar usam as mesmas ações da Produção. Depois, a lista de temas da disciplina é buscada de novo.
+  const recarregaDisc = async () => { delete B.temas[B.disc]; try { B.temas[B.disc] = (await bapi('biblioteca-disciplina', { disciplina: B.disc })).temas; } catch (e) {} redesenha(); };
+  ACOES['bib-atualiza'] = () => { if (B.disc) recarregaDisc(); };
+  ACOES['bib-pedir'] = async v => { try { const r = await bapi('pedir', { assunto_id: v }); torrada(r.pedido === 'ja_existe' ? 'Este tema já tem pedido ou aula em preparo.' : 'Pedido registrado. Ele aparece na Produção.'); } catch (e) { torrada(e.message); } recarregaDisc(); };
+  ACOES['bib-montar'] = v => { if (FILTRO) { guardaFiltro(''); FILTRO = ''; } ACOES['au-montar'](v); };
 })();

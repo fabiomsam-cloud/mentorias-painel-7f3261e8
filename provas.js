@@ -19,7 +19,7 @@
   async function carregaRegistro() { try { P.registro = (await papi('registro')).registro; redesenha(); } catch (e) {} }
   async function carregaQuestoes(id, forca) {
     P.prova = id;
-    if (!P.assuntos) papi('assuntos', { mentoria: CONFIG.mentoria }).then(r => { P.assuntos = r.assuntos; redesenha(); }, () => {});
+    if (!P.assuntos) papi('assuntos', { mentoria: mentAlvo() }).then(r => { P.assuntos = r.assuntos; redesenha(); }, () => {});
     if (P.dados[id] && !forca) { redesenha(); return; }
     redesenha();
     try { P.dados[id] = await papi('questoes', { prova_id: id }); } catch (e) { torrada(e.message); }
@@ -152,7 +152,7 @@
     }).join('')}</div>`;
   }
   TELAS.provas = function () {
-    const topo = `<div class="topo"><div><div class="rot">Provas</div><h1>Provas reais da banca</h1><p>É daqui que saem a frequência de cada assunto, o selo "já caiu", a lei grifada e o Raio-X do aluno. Só entra prova com gabarito definitivo.</p></div>${podeEnviar() ? '<button class="botao" data-ac="pv-aba" data-v="envio">Enviar prova</button>' : ''}</div>`;
+    const topo = `<div class="topo"><div><div class="rot">Provas</div><h1>Provas reais das bancas</h1><p>As provas são da casa: cada uma serve a todas as mentorias da mesma banca. É daqui que saem a frequência de cada tema, o selo "já caiu" e o Raio-X do aluno. Só entra prova com gabarito definitivo.</p></div>${podeEnviar() ? '<button class="botao" data-ac="pv-aba" data-v="envio">Enviar prova</button>' : ''}</div>`;
     if (P.erro) return topo + `<section class="cartao"><h2>Não deu para carregar as provas</h2><p>${esc(P.erro)}</p><div><button class="botao pet" data-ac="pv-recarregar">Tentar de novo</button></div></section>`;
     if (!P.provas) return topo + '<p class="espera">Carregando as provas…</p>';
     const abas = [['lista', 'Provas enviadas'], ['conf', 'Conferência · ' + pendentes()]].concat(podeEnviar() ? [['envio', 'Enviar prova']] : []);

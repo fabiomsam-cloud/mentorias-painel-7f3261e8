@@ -2,8 +2,7 @@
 // Carregado depois de producao.js. Usa as ferramentas de painel.js (api, esc, plural, torrada, render, eu, S, CURTO, CONFIG, TELAS, AO_ENTRAR, ACOES, SELOS, quando).
 (function () {
   const U = { aba: 'pacote', dados: null, erro: '', registro: [], aberto: null, ficha: null, editando: null, devolvendo: false, ocupado: false, tudo: {}, mont: null };
-  const MENT = (LOCAL && new URLSearchParams(location.search).get('mentoria')) || CONFIG.mentoria;
-  const uapi = (acao, dados) => api(acao, Object.assign({ mentoria: MENT }, dados || {}), 'aulas');
+  const uapi = (acao, dados) => api(acao, Object.assign({ mentoria: mentAlvo() }, dados || {}), 'aulas');
   const ETAPAS = ['A gerar', 'Em preparo', 'Em revisão', 'No ar'];
   const MOLDE = { explicacao: 'Explicação', simulador: 'Simulador', classifique: 'Classifique', linha_do_tempo: 'Linha do tempo', tabela_de_numeros: 'Tabela de números', pegadinha_da_banca: 'Pegadinha da banca', resumo: 'Resumo' };
   const TAMANHO = { completa: 'Aula completa', padrao: 'Aula padrão', letra_de_lei: 'Letra de lei' };
@@ -26,12 +25,15 @@
     U.faixa = {}; caiu.forEach((a, i) => { U.faixa[a.id] = 3 - Math.min(3, Math.floor(i / caiu.length * 4)); });
   }
   // Ordem da fila: quem já tem pedido, depois o que mais cai, depois quem ainda não tem explicação nenhuma, depois a ordem do edital.
-  const ordem = (x, y) => ((!!y.pedido) - (!!x.pedido)) || (y.caiu - x.caiu) || ((x.videos > 0) - (y.videos > 0)) || (x.disciplina_ordem - y.disciplina_ordem) || (x.ordem - y.ordem);
+  // Na casa inteira, vem antes o tema que mais mentorias usam.
+  const ordem = (x, y) => ((!!y.pedido) - (!!x.pedido)) || (FILTRO ? 0 : y.usos - x.usos) || (y.caiu - x.caiu) || ((x.videos > 0) - (y.videos > 0)) || (x.disciplina_ordem - y.disciplina_ordem) || (x.ordem - y.ordem);
 
   async function carrega() {
     try { U.dados = await uapi('fila'); U.erro = ''; calculaFaixas(); } catch (e) { U.erro = e.message; }
     uapi('registro').then(r => { U.registro = r.registro; redesenha(); }, () => {});
     redesenha();
+    // Ação feita a partir da Biblioteca: a linha do tema lá também precisa mostrar o estado novo.
+    if (S.area === 'biblioteca' && ACOES['bib-atualiza']) ACOES['bib-atualiza']();
   }
 
   function cartao(a) {
@@ -42,11 +44,11 @@
       : et === 2 ? `<button class="botao mini" data-ac="au-abrir" data-v="${r.id}">${revisa() ? 'Revisar' : 'Ver a aula'}</button>`
       : `<button class="botao sec mini" data-ac="au-abrir" data-v="${pub.id}">Ver a aula</button>`;
     const texto = et === 0 ? (p ? 'Esperando a geração.' : a.videos > 0 ? 'Hoje o aluno estuda este assunto pela videoaula.' : 'Sem aula e sem videoaula: o assunto está fora do plano.')
-      : et === 3 ? `${pub.vale < pub.blocos ? `${pub.vale} de ${pub.blocos} blocos valem para esta mentoria · ${pub.min_vale} min` : `${plural(pub.blocos, 'bloco', 'blocos')} · ${pub.min} min`} · versão ${pub.versao}${pub.iniciaram ? ` · ${plural(pub.concluiram, 'aluno concluiu', 'alunos concluíram')} de ${pub.iniciaram}` : ''}`
+      : et === 3 ? `${pub.vale < pub.blocos ? `${pub.vale} de ${pub.blocos} blocos valem para a mentoria do filtro · ${pub.min_vale} min` : `${plural(pub.blocos, 'bloco', 'blocos')} · ${pub.min} min`} · versão ${pub.versao}${pub.iniciaram ? ` · ${plural(pub.concluiram, 'aluno concluiu', 'alunos concluíram')} de ${pub.iniciaram}` : ''}`
       : `${plural(r.blocos, 'bloco', 'blocos')} · ${r.min} min · versão ${r.versao}${pub ? '. A versão anterior segue no ar.' : ''}${et === 1 && p && p.observacao ? '. Devolvida pelo revisor.' : ''}`;
     return `<div class="pc"><b>${nome(a)}</b>
       <span class="linha" style="justify-content:flex-start">${f != null ? `<span class="chip ${FAIXA[f][1]}">${FAIXA[f][0]}</span>` : ''}<span class="chip ${pub ? 'v' : a.videos > 0 ? '' : 'l'}">${pub ? 'aula no ar' : a.videos > 0 ? 'só vídeo' : 'sem explicação'}</span></span>
-      <small>${texto}</small>
+      <small>${texto}</small>${FILTRO ? '' : `<small class="uso">${a.usos ? plural(a.usos, 'mentoria usa', 'mentorias usam') : 'nenhuma mentoria usa ainda'}</small>`}
       <span class="linha" style="justify-content:flex-start;flex-wrap:wrap">${botao}</span></div>`;
   }
 
@@ -54,7 +56,7 @@
     const topo = `<div class="topo"><div><div class="rot">Produção</div><h1>A aula em blocos de cada assunto</h1><p>Uma ficha por assunto. Dela saem os blocos, as perguntas de fecho, os cartões, o mapa mental e a apostila em PDF. Quando a aula entra no ar, ela vira a tarefa da missão do aluno e a videoaula passa para a porta ao lado.</p></div></div>`;
     if (U.erro) return topo + `<section class="cartao"><h2>Não deu para carregar a fila</h2><p>${esc(U.erro)}</p><div><button class="botao pet" data-ac="au-recarregar">Tentar de novo</button></div></section>`;
     if (!U.dados) return topo + '<p class="espera">Carregando a fila…</p>';
-    const A = U.dados.assuntos.slice().sort(ordem), cols = ETAPAS.map((e, k) => A.filter(a => etapa(a) === k));
+    const A = U.dados.assuntos.filter(passaBusca).sort(ordem), cols = ETAPAS.map((e, k) => A.filter(a => etapa(a) === k));
     const pedidos = cols[0].filter(a => a.pedido).length, noAr = A.filter(a => a.publicada).length;
     return topo + `
       <section class="cartao"><div class="meds"><div class="dest"><b class="num">${noAr} de ${A.length}</b><span>assuntos com aula em blocos no ar</span></div><div class="${pedidos ? 'al' : ''}"><b class="num">${pedidos}</b><span>${pedidos === 1 ? 'pedido à IA esperando' : 'pedidos à IA esperando'} a geração</span></div><div><b class="num">${cols[1].length + cols[2].length}</b><span>geradas, à espera do envio ou em revisão</span></div><div><b class="num">${A.filter(a => !a.publicada && !a.rascunho && a.videos > 0).length}</b><span>assuntos hoje só com videoaula</span></div></div>
@@ -170,7 +172,10 @@
     if (U.mont === m) desenhaFolha();
   }
   async function montAbre(assuntoId) {
-    const a = U.dados.assuntos.find(x => x.id === assuntoId); if (!a) return;
+    // Chamado também da Biblioteca, que não carrega a fila: busca antes.
+    let a = U.dados && U.dados.assuntos.find(x => x.id === assuntoId);
+    if (!a) { try { U.dados = await uapi('fila'); calculaFaixas(); } catch (e) { torrada(e.message); return; } a = U.dados.assuntos.find(x => x.id === assuntoId); }
+    if (!a) { torrada('Este tema não está na fila que o filtro mostra. Tire o filtro de mentoria.'); return; }
     U.aberto = null; U.ficha = null; U.editando = null;
     const m = U.mont = { assunto_id: assuntoId, nome: `${a.disciplina} · ${a.nome}`, blocos: [], discs: [], disc: null, temas: {}, tema: null, listas: {} };
     S.folha = { tipo: 'aulas' }; desenhaFolha();
@@ -210,6 +215,8 @@
     return r;
   }
   ACOES['au-aba'] = v => { U.aba = v; render(); };
+  // Da Biblioteca para a fila de aulas, já procurando o tema.
+  ACOES['au-na-fila'] = v => { BUSCA = v; U.aba = 'aulas'; S.area = 'producao'; try { history.replaceState(null, '', location.pathname + '#producao'); } catch (x) {} render(); AO_ENTRAR.producao(); };
   ACOES['au-recarregar'] = () => { U.dados = null; U.erro = ''; render(); carrega(); };
   ACOES['au-tudo'] = v => { U.tudo[v] = !U.tudo[v]; redesenha(); };
   ACOES['au-pedir'] = v => faz('pedir', { assunto_id: v }, 'Pedido registrado.');

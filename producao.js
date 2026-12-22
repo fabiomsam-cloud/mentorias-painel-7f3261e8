@@ -2,7 +2,7 @@
 // Usa as ferramentas de painel.js (api, esc, plural, torrada, render, eu, S, CURTO, CONFIG, TELAS, AO_ENTRAR, ACOES, SELOS, fechaFolha).
 (function () {
   const R = { dados: null, erro: '', registro: [], aberto: null, pecas: {}, editando: null, ocupado: false, tudo: {} };
-  const rapi = (acao, dados) => api(acao, Object.assign({ mentoria: CONFIG.mentoria }, dados || {}), 'producao');
+  const rapi = (acao, dados) => api(acao, Object.assign({ mentoria: mentAlvo() }, dados || {}), 'producao');
   const ETAPAS = ['A gerar', 'Gerada pela IA', 'Em revisão', 'Publicada'];
   const FAIXA = [['Baixa', ''], ['Média', 'a'], ['Alta', 'l'], ['Muito alta', 'f']];
   const organiza = () => eu().perfis.some(p => p === 'administrador' || p === 'pedagogico');
@@ -10,6 +10,8 @@
   const redesenha = () => { if (S.area === 'producao') render(true); };
   const nome = a => `${esc(CURTO[a.disciplina] || a.disciplina)} · ${a.cod && !a.desdobramento ? esc(a.cod) + '. ' : ''}${esc(a.nome)}`;
 
+  // Quantas mentorias usam o tema e que formato de questão elas pedem. Só aparece na casa inteira.
+  const usoHtml = a => FILTRO ? '' : `<small class="uso">${a.usos ? plural(a.usos, 'mentoria usa', 'mentorias usam') : 'nenhuma mentoria usa ainda'}${a.pede_ce && a.pede_me ? ` · questões: ${a.questoes_ce} de certo ou errado, ${a.questoes_me} de múltipla escolha` : ''}</small>`;
   function estado(a) {
     const m = R.dados.minimos, rasc = a.perguntas_r + a.cartoes_r + a.questoes_r;
     const completo = a.perguntas >= m.perguntas && a.cartoes >= m.cartoes && a.questoes >= m.questoes;
@@ -23,7 +25,8 @@
   }
   // Ordem da fila: primeiro o que mais cai; no empate, quem já tem explicação, depois quem está mais perto de completar, depois a ordem do edital.
   const feito = a => a.perguntas + a.cartoes + a.questoes;
-  const ordem = (x, y) => (y.caiu - x.caiu) || ((y.tem_aula || y.videos > 0) - (x.tem_aula || x.videos > 0)) || (feito(y) - feito(x)) || (x.disciplina_ordem - y.disciplina_ordem) || (x.ordem - y.ordem);
+  // Na casa inteira, vem antes o tema que mais mentorias usam: produzir esse destrava mais de uma de uma vez.
+  const ordem = (x, y) => (FILTRO ? 0 : y.usos - x.usos) || (y.caiu - x.caiu) || ((y.tem_aula || y.videos > 0) - (x.tem_aula || x.videos > 0)) || (feito(y) - feito(x)) || (x.disciplina_ordem - y.disciplina_ordem) || (x.ordem - y.ordem);
 
   async function carrega() {
     try { R.dados = await rapi('fila'); R.erro = ''; calculaFaixas(); } catch (e) { R.erro = e.message; }
@@ -41,6 +44,7 @@
     return `<div class="pc"><b>${nome(a)}</b>
       <span class="linha" style="justify-content:flex-start">${f != null ? `<span class="chip ${FAIXA[f][1]}">${FAIXA[f][0]}</span>` : ''}<span class="chip ${s.expl ? 'v' : 'l'}">${s.expl ? (a.tem_aula ? 'tem aula' : 'tem vídeo') : 'sem explicação'}</span></span>
       <small>${s.et === 3 ? 'Pacote completo e aprovado.' : s.et === 0 ? 'Falta: ' + s.falta.join(', ') : `${plural(s.rasc, 'peça espera', 'peças esperam')} ${s.et === 2 ? 'a revisão' : 'o envio ao revisor'}`}</small>
+      ${usoHtml(a)}
       <span class="linha" style="justify-content:flex-start">${botao}</span></div>`;
   }
 
@@ -48,7 +52,7 @@
     const topo = `<div class="topo"><div><div class="rot">Produção</div><h1>O que falta produzir, na ordem do Raio-X</h1><p>A fila nasce do mapa de cobertura: primeiro o que mais cai. Aqui anda o pacote de cada assunto, com perguntas, cartões e questões inéditas. Nada é publicado sem a aprovação de uma pessoa.</p></div></div>`;
     if (R.erro) return topo + `<section class="cartao"><h2>Não deu para carregar a fila</h2><p>${esc(R.erro)}</p><div><button class="botao pet" data-ac="pr-recarregar">Tentar de novo</button></div></section>`;
     if (!R.dados) return topo + '<p class="espera">Carregando a fila…</p>';
-    const A = R.dados.assuntos.slice().sort(ordem), cols = ETAPAS.map((e, k) => A.filter(a => estado(a).et === k));
+    const A = R.dados.assuntos.filter(passaBusca).sort(ordem), cols = ETAPAS.map((e, k) => A.filter(a => estado(a).et === k));
     const pedidos = cols[0].filter(a => a.pedido).length;
     return topo + `
       <section class="cartao"><div class="meds"><div class="dest"><b class="num">${cols[3].length} de ${A.length}</b><span>assuntos com o pacote completo e aprovado</span></div><div class="${pedidos ? 'al' : ''}"><b class="num">${pedidos}</b><span>${pedidos === 1 ? 'pedido à IA esperando' : 'pedidos à IA esperando'} a geração</span></div><div><b class="num">${cols[1].length + cols[2].length}</b><span>gerados, à espera do envio ou em revisão</span></div><div><b class="num">${cols[0].length - pedidos}</b><span>ainda sem pedido</span></div></div>
