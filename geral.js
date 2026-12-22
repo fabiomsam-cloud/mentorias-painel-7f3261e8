@@ -38,7 +38,7 @@
     const ck = !n ? [] : [[n.linhas > 0 && n.linhas_conferidas === n.linhas, `Ficha do edital conferida: ${n.linhas_conferidas} de ${n.linhas} linhas`], [n.provas_conferidas > 0, n.provas_conferidas ? plural(n.provas_conferidas, 'prova da banca conferida', 'provas da banca conferidas') : 'Nenhuma prova da banca conferida'],
       [n.assuntos > 0 && n.assuntos_no_plano === n.assuntos, `Assuntos prontos para o plano: ${n.assuntos_no_plano} de ${n.assuntos}`], [n.ofertas_ativas > 0, n.ofertas_ativas ? 'Oferta da Hubla ligada' : 'Nenhuma oferta da Hubla ligada']];
     const campo = (k, rot, suf, min, max) => `<label class="campo">${rot}<span class="linha" style="justify-content:flex-start"><input type="number" inputmode="numeric" min="${min}" max="${max}" data-k="${k}" value="${c[k]}" ${pode ? '' : 'disabled'} style="max-width:110px"><small class="suave">${suf}</small></span></label>`;
-    return `<section class="cartao"><div class="linha"><h2>${esc(m.nome)}</h2><span class="chip ${s[1]}">${s[0]}</span></div>
+    return `<section class="cartao"><div class="linha"><h2>${esc(m.nome)}</h2><span class="linha"><span class="chip ${s[1]}">${s[0]}</span><button class="botao sec mini" data-ac="cm-abrir" data-v="${m.id}">${m.situacao === 'publicada' ? 'Ver os passos' : 'Continuar a criação'}</button></span></div>
       <small class="suave">${m.tem_edital ? `Edital de ${m.ano} · ${esc(m.banca)}` : 'Ainda sem edital'}${n ? ' · ' + plural(n.alunos, 'aluno ativo', 'alunos ativos') : ''}${m.cargo ? ' · ' + esc(m.cargo) : ''}</small>
       ${ck.length ? `<div class="ck">${ck.map(x => `<div class="${x[0] ? 's' : ''}"><i>${x[0] ? '✓' : ''}</i>${esc(x[1])}</div>`).join('')}</div>` : ''}
       <h3>Carreiras desta mentoria</h3>
@@ -62,7 +62,8 @@
       <p class="suave" style="font-size:13.5px">A carreira direciona um bloco de aula a um grupo de mentorias. Exemplo: um bloco sobre a competência da PRF só aparece para as mentorias da carreira PRF. Bloco sem carreira vale para todas.</p>
       ${G.cs.map(c => `<div class="it" style="grid-template-columns:minmax(0,1fr) auto"><span class="t">${esc(c.nome)}<small>${plural(c.mentorias, 'mentoria', 'mentorias')} · ${plural(c.blocos, 'bloco direcionado', 'blocos direcionados')}</small></span></div>`).join('')}
       ${adm() ? `<form data-form="carreira-nova" novalidate><div class="linha" style="justify-content:flex-start;gap:8px;margin-top:10px"><input class="busca" name="nome" maxlength="60" placeholder="Nova carreira (ex.: Polícia Civil)" aria-label="Nome da nova carreira" style="max-width:300px"><button class="botao sec mini" type="submit">Criar carreira</button></div><p class="erro-f" data-erro role="alert"></p></form>` : ''}</section>`;
-    return topo + G.ms.map(mentoria).join('') + carreiras + '<section class="cartao"><div class="nota"><b>Criar e publicar.</b> Criar uma mentoria nova a partir de um edital e publicar uma mentoria para venda ainda não são feitos por esta tela.</div></section>';
+    const nova = `<section class="cartao"><div class="linha"><span><b>Mentoria nova</b><br><small class="suave">Envie o edital. A plataforma lê, monta a ficha e mostra o que a biblioteca já tem pronto para ela.</small></span><button class="botao pet" data-ac="cm-nova">Criar mentoria</button></div></section>`;
+    return topo + nova + G.ms.map(mentoria).join('') + carreiras;
   };
 
   AO_ENTRAR.geral = carregaGeral;

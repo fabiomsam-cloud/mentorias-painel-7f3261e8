@@ -318,3 +318,29 @@ a.botao { text-decoration: none; }
 .bib-b > div > .num { font: 800 14px/1 var(--titulo); color: var(--azul-forte); text-align: center; }
 .bib-b small { display: block; color: var(--suave); margin-top: 2px; }
 @media (max-width: 620px) { .it.bib-t { grid-template-columns: minmax(0, 1fr); } .it.bib-t .ac { justify-content: flex-start; } .bib-b > div { grid-template-columns: 22px minmax(0, 1fr); } .bib-b > div > .chip { grid-column: 2; justify-self: start; } }
+
+/* Criar mentoria: o assistente em cinco passos */
+.cm-passos { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; }
+.cm-passos button { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; padding: 8px 13px 8px 8px; border-radius: 999px; background: #fff; border: 1.5px solid var(--borda); white-space: nowrap; }
+.cm-passos button i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 var(--titulo); font-style: normal; background: var(--cinza-2); color: var(--suave); }
+.cm-passos button.ok i { background: var(--certo); color: #fff; }
+.cm-passos button[aria-pressed="true"] { background: var(--petroleo); border-color: var(--petroleo); color: #fff; }
+.cm-passos button[aria-pressed="true"] i { background: #fff; color: var(--petroleo); }
+.cm-ds { display: grid; gap: 7px; margin: 8px 0; }
+.cm-ds > div { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 96px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.cm-ds input, .cm-ds select { font: 400 14px/1.3 var(--corpo); color: var(--texto); padding: 8px 9px; border: 1.5px solid var(--borda); border-radius: 8px; background: #fff; width: 100%; min-width: 0; }
+.cm-ds small { font-size: 12px; line-height: 1.3; }
+.it.cm-d { grid-template-columns: minmax(0, 1fr) auto; }
+.it.cm-d .t small.am, .cm-ds small.am { color: var(--laranja-texto); }
+.it.cm-d .ac { justify-content: flex-end; align-items: center; }
+.cm-cola { grid-column: 1 / -1; display: grid; gap: 8px; }
+.it.cm-g { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(150px, auto); align-items: start; }
+.it.cm-g .t small { color: var(--suave); }
+.it.cm-g .para { display: grid; gap: 3px; }
+.it.cm-g .para small { display: block; line-height: 1.35; }
+.it.cm-g .para .campo { font-size: 12px; }
+.it.cm-g .ac { flex-direction: column; align-items: stretch; }
+.it.cm-g .ac .chip { text-align: center; }
+.filtros button i.falta { background: var(--laranja-fraco); color: var(--laranja-texto); }
+@media (max-width: 760px) { .it.cm-g { grid-template-columns: minmax(0, 1fr); } .it.cm-g .ac { flex-direction: row; flex-wrap: wrap; } .cm-ds > div { grid-template-columns: minmax(0, 1fr) 96px; } .cm-ds > div > :first-child { grid-column: 1 / -1; } .it.cm-d { grid-template-columns: minmax(0, 1fr); } .it.cm-d .ac { justify-content: flex-start; } }
+.am { color: var(--laranja-texto); }

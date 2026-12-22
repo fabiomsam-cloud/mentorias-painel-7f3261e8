@@ -125,8 +125,10 @@ function moldura() {
   }).join('');
   const ac = document.getElementById('acesso');
   // Com mais de uma mentoria, o nome vira o seletor: trocar recarrega o painel inteiro na mentoria escolhida.
-  const varias = S.ments && S.ments.length > 1 && S.tela === 'app';
-  const sel = varias ? `<select id="ment-sel" aria-label="Mentoria aberta no painel">${S.ments.map(m => `<option value="${esc(m.slug)}" ${m.slug === CONFIG.mentoria ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>` : '';
+  // Só entra no seletor a mentoria que já tem a ficha do edital: antes disso ela só existe no assistente de criação.
+  const abertas = (S.ments || []).filter(m => m.tem_edital || m.slug === CONFIG.mentoria);
+  const varias = abertas.length > 1 && S.tela === 'app';
+  const sel = varias ? `<select id="ment-sel" aria-label="Mentoria aberta no painel">${abertas.map(m => `<option value="${esc(m.slug)}" ${m.slug === CONFIG.mentoria ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>` : '';
   if (!S.ed) { ac.textContent = ''; if (varias) document.getElementById('ment').innerHTML = sel + '<small>Escolha a mentoria</small>'; return; }
   const e = S.ed.edital, q = eu();
   document.getElementById('ment').innerHTML = `${sel || `<b>${esc(e.mentoria)}</b>`}<small>Edital de ${esc(e.ano)} · ${esc(e.banca)} · ficha versão ${esc(e.versao_ficha)}</small>`;
