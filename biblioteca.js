@@ -40,7 +40,7 @@
     // O que dá para fazer com o tema daqui mesmo, sem abrir mentoria nenhuma.
     const org = eu().perfis.some(p => p === 'administrador' || p === 'pedagogico');
     const fazer = (t.preparo ? `<button class="botao sec mini" data-ac="au-abrir" data-v="${t.preparo_id}">Abrir a aula em preparo</button>`
-        : !au && org ? `<button class="botao mini" data-ac="ge-abrir" data-v="${t.id}">${t.gerando ? 'Continuar a geração' : 'Gerar aula com a IA'}</button><button class="botao sec mini" data-ac="bib-montar" data-v="${t.id}">Montar com blocos</button>` : '')
+        : !au && org ? `<button class="botao mini" data-ac="ge-abrir" data-v="${t.id}">${t.gerando ? 'Continuar a geração' : 'Gerar aula com a IA'}</button><button class="botao sec mini" data-ac="bib-montar" data-v="${t.id}">Montar com blocos</button>${t.gerando ? '' : `<button class="sair" style="margin:0" data-ac="dv-abrir" data-v="${t.id}">dividir o tema</button>`}` : '')
       + `<button class="botao sec mini" data-ac="au-na-fila" data-v="${esc(t.nome)}">Ver na Produção</button>`;
     const pecas = [au ? `${plural(au.blocos, 'bloco', 'blocos')}${au.direcionados ? ', ' + au.direcionados + (au.direcionados === 1 ? ' direcionado' : ' direcionados') : ''}` : '', plural(t.perguntas, 'pergunta', 'perguntas'), plural(t.cartoes, 'cartão', 'cartões'),
       `${t.questoes_ce} ${t.questoes_ce === 1 ? 'questão' : 'questões'} de certo ou errado`, `${t.questoes_me} de múltipla escolha`].filter(Boolean).join(' · ');

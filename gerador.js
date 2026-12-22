@@ -54,7 +54,8 @@
                <label class="campo">Endereço da página no Planalto<input id="ge-c-url" maxlength="300" value="${esc(cad.url)}" placeholder="https://www.planalto.gov.br/ccivil_03/…"></label>
                <div class="linha" style="justify-content:flex-start"><button class="botao pet mini" data-ac="ge-cadastrar">Pôr no catálogo</button><button class="botao sec mini" data-ac="ge-nao-cadastrar">Cancelar</button></div></div>`
              : `<div class="linha" style="justify-content:flex-start;flex-wrap:wrap"><button class="sair" style="margin:0" data-ac="ge-cadastro">a norma não está na lista</button><button class="sair" style="margin:0" data-ac="ge-sem-lei">este tema não tem lei</button></div>`}
-           ${total > 22000 ? `<p class="nota"><b>Trecho grande para uma aula só.</b> São ${total.toLocaleString('pt-BR')} caracteres de lei. A aula tem no máximo 12 blocos, então vai ficar panorâmica. Para uma aula mais funda, reduza a faixa de artigos ou divida o tema em dois na biblioteca.</p>` : ''}`}
+           ${total > 22000 ? `<p class="nota ge-av"><b>Trecho grande para uma aula só.</b> São ${total.toLocaleString('pt-BR')} caracteres de lei. A aula tem no máximo 12 blocos, então ficaria panorâmica. O melhor é dividir o tema em temas menores, cada um com a sua aula.</p><div class="linha" style="justify-content:flex-start"><button class="botao pet mini" data-ac="dv-abrir" data-v="${G.tema}">Dividir este tema em temas menores</button></div>` : ''}`}
+      ${f.sem_lei || total <= 22000 ? `<div class="linha" style="justify-content:flex-start"><button class="sair" style="margin:0" data-ac="dv-abrir" data-v="${G.tema}">o tema é grande demais para uma aula: dividir em temas menores</button></div>` : ''}
       ${f.aviso ? `<p class="nota"><b>Recado da IA.</b> ${esc(f.aviso)}</p>` : ''}
       <div class="linha"><small class="suave">Custo até aqui: ${reais(g.custo)}</small><button class="botao" data-ac="ge-plano">Conferi: montar o plano da aula</button></div>`;
   }
@@ -225,6 +226,85 @@
   };
   ACOES['ge-continuar'] = () => roda();
   ACOES['ge-cancelar'] = () => { if (confirm('Cancelar esta geração? O que já foi escrito é descartado.')) faz('Cancelando…', async () => { await gapi('cancelar', { geracao_id: ger().id }); await atualiza(); G.passos = []; torrada('Geração cancelada.'); listas(); }); };
+
+
+  // ---------- Dividir um tema grande em temas menores, cada um do tamanho de uma aula
+  const D = { tema: null, d: null, erro: '', ocupado: '', pedido: '', partes: null, vista: false };
+  const dAberta = () => S.folha && S.folha.tipo === 'dividir';
+  function dDesenha() {
+    if (!dAberta()) return;
+    const f0 = document.querySelector('.folha'), y = f0 ? f0.scrollTop : 0;
+    document.getElementById('folha').innerHTML = dHtml();
+    const f = document.querySelector('.folha'); if (f) f.scrollTop = y;
+    D.vista = true;
+  }
+  async function dCarrega() {
+    D.ocupado = 'Lendo a lei no Planalto e montando a proposta de divisão…'; D.erro = ''; dDesenha();
+    try { const r = await gapi('dividir-sugerir', { assunto_id: D.tema, pedido: D.pedido }); D.d = r; D.partes = (r.partes || []).map(p => Object.assign({}, p, { linhas: p.linhas.slice() })); D.pedido = ''; }
+    catch (e) { D.erro = e.message; }
+    D.ocupado = ''; dDesenha();
+  }
+  function dHtml() {
+    const d = D.d, casca = corpo => `<div class="veu" data-ac="fecha"><div class="folha ge-fo" role="dialog" aria-label="Dividir o tema" style="width:min(100%,720px)${D.vista ? ';animation:none' : ''}">${corpo}</div></div>`;
+    const topo = t => `<div class="linha" style="align-items:flex-start"><div><small>${t ? esc(t.disciplina) : ''}</small><h2>${t ? esc(t.nome) : 'Dividir o tema'}</h2></div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
+      <div class="linha" style="justify-content:flex-start"><span class="chip p">Dividir em temas menores</span></div>`;
+    if (D.ocupado) return casca(topo(d && d.tema) + `<p class="espera">${esc(D.ocupado)}</p>`);
+    if (!d) return casca(topo(null) + `<p class="erro-f" role="alert">${esc(D.erro)}</p><div class="linha" style="justify-content:flex-start"><button class="botao sec mini" data-ac="dv-pedir">Tentar de novo</button></div>`);
+    if (d.impedimento) return casca(topo(d.tema) + `<p class="nota"><b>Este tema não pode ser dividido.</b> ${esc(d.impedimento)}</p>`);
+    const ps = D.partes, linha = id => d.linhas.find(l => l.id === id), variosEditais = new Set(d.linhas.map(l => l.edital_id)).size > 1;
+    const tamanho = p => p.caracteres == null ? '' : p.recorte ? `<span class="chip">usa só parte de um artigo · o trecho inteiro tem ${p.caracteres.toLocaleString('pt-BR')} caracteres</span>`
+      : `<span class="chip ${p.caracteres > d.cabe * 1.25 ? 'l' : 'v'}">${p.caracteres.toLocaleString('pt-BR')} caracteres de lei · ${p.caracteres > d.cabe * 1.25 ? 'ainda grande para uma aula' : 'cabe em uma aula'}</span>`;
+    const parte = (p, k) => `<div class="ge-d"><div class="linha"><small class="au-r">Tema ${k + 1}${k ? '' : ' · fica no lugar do tema atual'}</small>${ps.length > 1 ? `<button class="sair" style="margin:0" data-ac="dv-tira" data-v="${k}">tirar esta parte</button>` : ''}</div>
+      <label class="campo">Nome do tema<input data-dn="${k}" maxlength="160" value="${esc(p.nome)}"></label>
+      ${p.nome_em_uso ? '<small class="ge-e">Já existe um tema com este nome na disciplina. Mude o nome.</small>' : ''}
+      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap">${p.faixa ? `<small>${esc(p.faixa)}</small>` : ''}${tamanho(p)}</div>
+      ${p.porque ? `<small class="suave">${esc(p.porque)}</small>` : ''}
+      ${p.linhas.map(id => { const l = linha(id); return l ? `<div class="ge-l"><span>${esc(l.texto)}<small>${esc(l.codigo)}${variosEditais ? ' · ' + esc(l.mentoria) : ''}</small></span><select data-dl="${l.id}" aria-label="Parte desta linha do edital">${ps.map((x, j) => `<option value="${j}" ${j === k ? 'selected' : ''}>Tema ${j + 1}</option>`).join('')}</select></div>` : ''; }).join('')
+        || '<small class="suave">Nenhuma linha do edital é só desta parte. Ao dividir, ela ganha uma linha própria no edital, marcada como desdobramento da casa.</small>'}</div>`;
+    return casca(topo(d.tema) + `
+      <p class="suave">Cada tema da biblioteca vira uma aula de até 12 blocos. ${d.total ? `A lei deste tema tem ${d.total.toLocaleString('pt-BR')} caracteres, e uma aula cobre bem até cerca de ${d.cabe.toLocaleString('pt-BR')}. ` : ''}${ps.length > 1 ? `A IA propôs ${ps.length} temas. Confira os nomes e a que tema cada linha do edital pertence.` : ''}</p>
+      ${ps.length < 2 ? '<p class="nota"><b>A IA entende que este tema cabe em uma aula só.</b> Para dividir assim mesmo, acrescente uma parte e passe para ela as linhas do edital que são dela.</p>' : ''}
+      ${d.aviso ? `<p class="nota"><b>Recado da IA.</b> ${esc(d.aviso)}</p>` : ''}
+      ${ps.map(parte).join('')}
+      <div class="linha" style="justify-content:flex-start"><button class="botao sec mini" data-ac="dv-nova">Acrescentar uma parte</button></div>
+      <label class="campo">Recado para outra proposta (opcional)<textarea id="dv-pedido" rows="2" maxlength="600" placeholder="Ex.: junte nacionalidade e direitos políticos; separe os remédios constitucionais.">${esc(D.pedido)}</textarea></label>
+      <div class="linha" style="justify-content:flex-start"><button class="botao sec mini" data-ac="dv-pedir">Pedir outra proposta</button></div>
+      <p class="nota"><b>O que acontece ao dividir.</b> O tema atual passa a ter o nome do Tema 1, e os outros nascem como temas novos em ${esc(d.tema.disciplina)}. Cada linha do edital passa para o tema dela, em todas as mentorias que usam este tema. O pedido de aula que estava esperando é repetido em cada tema novo. Cada um ganha o botão Gerar com a IA. Não dá para desfazer pela tela.</p>
+      ${D.erro ? `<p class="erro-f" role="alert">${esc(D.erro)}</p>` : ''}
+      <div class="linha"><small class="suave">Custo da proposta: ${reais(d.custo)}</small><button class="botao" data-ac="dv-dividir" ${ps.length < 2 ? 'disabled' : ''}>Dividir em ${ps.length} temas</button></div>`);
+  }
+  ACOES['dv-abrir'] = v => {
+    if (G.rodando) { torrada('Há uma aula sendo gerada. Espere ela terminar para dividir um tema.'); return; }
+    S.folha = { tipo: 'dividir' }; D.tema = v || G.tema; D.d = null; D.partes = null; D.erro = ''; D.pedido = ''; D.vista = false; dCarrega();
+  };
+  ACOES['dv-pedir'] = () => { if (!D.ocupado) dCarrega(); };
+  ACOES['dv-nova'] = () => { if (D.partes.length < 12) { D.partes.push({ nome: '', linhas: [], faixa: null, caracteres: null, porque: '' }); dDesenha(); } };
+  // As linhas da parte tirada passam para a parte anterior (ou para a seguinte, se ela for a primeira).
+  ACOES['dv-tira'] = v => { const k = +v, p = D.partes[k]; if (!p || D.partes.length < 2) return; D.partes.splice(k, 1); const alvo = D.partes[Math.max(0, k - 1)]; alvo.linhas = alvo.linhas.concat(p.linhas); dDesenha(); };
+  ACOES['dv-dividir'] = async () => {
+    if (D.ocupado) return;
+    const ps = D.partes.map(p => ({ nome: String(p.nome || '').trim(), linhas: p.linhas }));
+    if (ps.some(p => p.nome.length < 3)) { D.erro = 'Toda parte precisa de um nome.'; dDesenha(); return; }
+    if (!confirm(`Dividir "${D.d.tema.nome}" em ${ps.length} temas?\n\n${ps.map((p, k) => (k + 1) + '. ' + p.nome).join('\n')}\n\nNão dá para desfazer pela tela.`)) return;
+    D.ocupado = 'Dividindo o tema…'; D.erro = ''; dDesenha();
+    try {
+      const r = await gapi('dividir', { assunto_id: D.tema, partes: ps });
+      D.ocupado = ''; if (G.tema === D.tema) { G.tema = null; G.d = null; }
+      fechaFolha(); listas();
+      torrada(`Tema dividido em ${r.partes.length}. Cada um tem o botão Gerar com a IA.`);
+    } catch (e) { D.ocupado = ''; D.erro = e.message; dDesenha(); }
+  };
+  document.addEventListener('input', e => {
+    const t = e.target; if (!dAberta() || !t || !D.partes) return;
+    if (t.id === 'dv-pedido') D.pedido = t.value;
+    else if (t.dataset && t.dataset.dn && D.partes[+t.dataset.dn]) { D.partes[+t.dataset.dn].nome = t.value; D.partes[+t.dataset.dn].nome_em_uso = false; }
+  });
+  // Trocar a parte de uma linha do edital.
+  document.addEventListener('change', e => {
+    const t = e.target; if (!dAberta() || !t || !t.dataset || !t.dataset.dl || !D.partes) return;
+    const id = t.dataset.dl, para = D.partes[+t.value]; if (!para) return;
+    D.partes.forEach(p => { p.linhas = p.linhas.filter(x => x !== id); }); para.linhas.push(id); dDesenha();
+  });
 
   // O que a pessoa digita fica guardado, para a tela poder ser redesenhada sem perder nada.
   document.addEventListener('input', e => {
