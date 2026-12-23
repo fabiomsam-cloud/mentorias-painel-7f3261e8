@@ -1,7 +1,7 @@
 // Painel das mentorias Elite, área Produção, aba Aula em blocos: a ficha da aula de cada assunto, da geração à publicação.
 // Carregado depois de producao.js. Usa as ferramentas de painel.js (api, esc, plural, torrada, render, eu, S, CURTO, CONFIG, TELAS, AO_ENTRAR, ACOES, SELOS, quando).
 (function () {
-  const U = { aba: 'pacote', dados: null, erro: '', registro: [], aberto: null, ficha: null, editando: null, devolvendo: false, ocupado: false, tudo: {}, mont: null };
+  const U = { aba: 'pacote', dados: null, erro: '', registro: [], aberto: null, ficha: null, editando: null, devolvendo: false, ocupado: false, tudo: {}, mont: null, seq: null };
   const uapi = (acao, dados) => api(acao, Object.assign({ mentoria: mentAlvo() }, dados || {}), 'aulas');
   const ETAPAS = ['A gerar', 'Em preparo', 'Em revisão', 'No ar'];
   const MOLDE = { explicacao: 'Explicação', simulador: 'Simulador', classifique: 'Classifique', linha_do_tempo: 'Linha do tempo', tabela_de_numeros: 'Tabela de números', pegadinha_da_banca: 'Pegadinha da banca', resumo: 'Resumo' };
@@ -61,7 +61,7 @@
     const pedidos = cols[0].filter(a => a.pedido).length, noAr = A.filter(a => a.publicada).length;
     return topo + `
       <section class="cartao"><div class="meds"><div class="dest"><b class="num">${noAr} de ${A.length}</b><span>assuntos com aula em blocos no ar</span></div><div class="${pedidos ? 'al' : ''}"><b class="num">${pedidos}</b><span>${pedidos === 1 ? 'pedido à IA esperando' : 'pedidos à IA esperando'} a geração</span></div><div><b class="num">${cols[1].length + cols[2].length}</b><span>geradas, à espera do envio ou em revisão</span></div><div><b class="num">${A.filter(a => !a.publicada && !a.rascunho && a.videos > 0).length}</b><span>assuntos hoje só com videoaula</span></div></div>
-        <p class="nota"><b>Geração pela IA.</b> O botão Gerar com a IA busca a lei do tema no site do Planalto, monta o plano da aula para você aprovar, escreve os blocos, confere cada item e entrega a aula na coluna Em preparo, junto com as perguntas e as questões do tema. Nada vai para o aluno sem a aprovação de uma pessoa, com o nome dela.</p>${typeof loteFaixa === 'function' ? loteFaixa() : ''}</section>
+        <p class="nota"><b>Geração pela IA.</b> O botão Gerar com a IA busca a lei do tema no site do Planalto, monta o plano da aula para você aprovar, escreve os blocos, confere cada item e entrega a aula na coluna Em preparo, junto com as perguntas e as questões do tema. Nada vai para o aluno sem a aprovação de uma pessoa, com o nome dela.</p>${typeof loteFaixa === 'function' ? loteFaixa() : ''}${revFaixa()}</section>
       <section class="cartao">
         <div class="etapas">${ETAPAS.map((e, k) => { const mostra = U.tudo[k] ? cols[k] : cols[k].slice(0, 8);
           return `<div class="col"><div class="linha"><h3>${e}</h3><small class="num">${cols[k].length}</small></div>${mostra.map(cartao).join('') || '<small style="padding:4px">Nada nesta etapa.</small>'}${cols[k].length > 8 ? `<button class="sair" style="margin:0 4px" data-ac="au-tudo" data-v="${k}">${U.tudo[k] ? 'mostrar só os 8 primeiros' : 'ver os outros ' + (cols[k].length - 8) + ', na mesma ordem'}</button>` : ''}</div>`; }).join('')}</div>
@@ -97,7 +97,7 @@
     if (U.editando === b.id) {
       const ta = (id, v, rows, max) => `<textarea id="${id}" rows="${rows}" maxlength="${max}">${esc(v || '')}</textarea>`;
       const perg = (pre, rot, q) => `<label class="campo">${rot}: enunciado${ta(pre + '-e', q.enunciado, 3, 1200)}</label><label class="campo">Gabarito<select id="${pre}-g"><option value="C" ${q.gabarito_certo ? 'selected' : ''}>Certo</option><option value="E" ${q.gabarito_certo ? '' : 'selected'}>Errado</option></select></label><label class="campo">Comentário${ta(pre + '-c', q.comentario, 2, 2000)}</label>`;
-      return `<div class="sub au-b au-ed"><small class="au-r">Bloco ${k + 1} · ${MOLDE[b.molde]}</small>
+      return `<div class="sub au-b au-ed" id="au-b${k + 1}"><small class="au-r">Bloco ${k + 1} · ${MOLDE[b.molde]}</small>
         <label class="campo">Título<input id="be-t" maxlength="160" value="${esc(b.titulo)}"></label><label class="campo">Minutos<input id="be-m" type="number" min="1" max="15" value="${b.min}"></label>
         ${b.paragrafos.map((p, j) => `<label class="campo">Parágrafo ${j + 1}${ta('be-p' + j, p.texto, 4, 1200)}</label><label class="campo">De outro jeito${j ? ' (opcional)' : ''}${ta('be-o' + j, p.outro_jeito, 3, 1200)}</label><label class="campo">Na apostila, se o texto for diferente (opcional)${ta('be-a' + j, p.apostila, 2, 1200)}</label><label class="campo">Cartão${j ? ' (opcional)' : ''}: frente${ta('be-f' + j, p.cartao && p.cartao.frente, 2, 800)}</label><label class="campo">Cartão: verso${ta('be-v' + j, p.cartao && p.cartao.verso, 2, 1500)}</label>`).join('')}
         ${perg('be-q1', 'Pergunta de fecho', b.pergunta)}${perg('be-q2', 'Segunda pergunta', b.segunda)}
@@ -105,7 +105,7 @@
         <p class="erro-f" id="be-erro" role="alert"></p><span class="linha" style="justify-content:flex-start;margin-top:8px"><button class="botao pet mini" data-ac="au-salvar" data-v="${b.id}">Salvar o bloco</button><button class="botao sec mini" data-ac="au-desistir">Cancelar</button></span></div>`;
     }
     const dirige = pode && organiza() && !U.editando;
-    return `<div class="sub au-b"><div class="linha"><small class="au-r">Bloco ${k + 1} · ${MOLDE[b.molde]} · ${b.min} min</small>${pode && !U.editando ? `<button class="botao sec mini" data-ac="au-editar" data-v="${b.id}">Editar o texto</button>` : ''}</div>
+    return `<div class="sub au-b" id="au-b${k + 1}"><div class="linha"><small class="au-r">Bloco ${k + 1} · ${MOLDE[b.molde]} · ${b.min} min</small>${pode && !U.editando ? `<button class="botao sec mini" data-ac="au-editar" data-v="${b.id}">Editar o texto</button>` : ''}</div>
       <div class="linha" style="justify-content:flex-start;flex-wrap:wrap">${valeChip(b)}${b.outros_temas.length ? `<span class="chip a">também em ${plural(b.outros_temas.length, 'outro tema', 'outros temas')}</span>` : ''}${dirige ? `<label class="au-dir">Vale para <select data-dir="${b.id}" aria-label="Para quem o bloco ${k + 1} vale"><option value="">Todas as mentorias</option>${carreiras().map(c => `<option value="${c.id}" ${c.id === b.carreira_id ? 'selected' : ''}>Só ${esc(c.nome)}</option>`).join('')}</select></label>` : ''}</div>
       ${b.outros_temas.length ? `<small class="suave">Este bloco também está na aula de: ${b.outros_temas.map(esc).join('; ')}.${pode ? ' Se você mexer nele aqui, esta aula ganha uma cópia, e a outra aula não muda.' : ''}</small>` : ''}
       ${((U.ficha && U.ficha.avisos) || []).filter(x => x.bloco === k + 1).map(x => `<p class="nota ge-av"><b>A conferência automática pede atenção.</b> ${esc(x.texto)}</p>`).join('')}
@@ -140,6 +140,118 @@
       ${!revisa() && (sit === 'rascunho' || sit === 'em_revisao') ? '<p class="nota"><b>Revisão.</b> Editar, devolver e publicar ficam com o nome de quem revisou, então só aparecem para quem entra com o próprio login.</p>' : ''}
       ${pe}</div></div>`;
   }
+
+  // ---------- Revisão em sequência: uma aula atrás da outra, sem voltar à lista
+  // A aula devolvida espera ajuste, não revisão: fica fora da fila até alguém mexer e enviar de novo.
+  const devolvida = a => !!(a.rascunho && a.rascunho.situacao === 'rascunho' && a.pedido && a.pedido.observacao);
+  // Quem organiza a produção revisa direto a aula em preparo. Quem só revisa vê as que foram enviadas a ele.
+  const paraRevisar = a => !!a.rascunho && (a.rascunho.situacao === 'em_revisao' || (organiza() && !devolvida(a)));
+  // Uma disciplina de cada vez; dentro dela, primeiro o que já foi enviado ao revisor e o que mais cai.
+  const ordemRev = (x, y) => (x.disciplina_ordem - y.disciplina_ordem) || ((y.rascunho.situacao === 'em_revisao') - (x.rascunho.situacao === 'em_revisao')) || (y.caiu - x.caiu) || (x.ordem - y.ordem);
+  const seqPend = () => U.seq.itens.filter(i => (!U.seq.disc || i.disciplina === U.seq.disc) && (!i.feito || i.feito === 'pulada'));
+  const seqConta = c => U.seq.itens.filter(i => i.feito === c).length;
+
+  function revFaixa() {
+    if (!U.dados) return '';
+    const A = U.dados.assuntos, f = A.filter(paraRevisar), dev = organiza() ? A.filter(devolvida).length : 0;
+    if (!f.length && !dev) return '';
+    const env = f.filter(a => a.rascunho.situacao === 'em_revisao').length, prep = f.length - env, av = f.filter(a => a.rascunho.avisos > 0).length;
+    const devTxt = dev ? ` ${plural(dev, 'devolvida espera', 'devolvidas esperam')} ajuste, na coluna Em preparo.` : '';
+    if (!f.length) return `<div class="lt-fx"><span><b>Revisão em sequência.</b> Nenhuma aula esperando a revisão.${devTxt}</span></div>`;
+    const partes = [env ? plural(env, 'enviada ao revisor', 'enviadas ao revisor') : '', prep ? `${prep} em preparo` : ''].filter(Boolean).join(' e ');
+    return `<div class="lt-fx an"><span><b>Revisão em sequência.</b> ${plural(f.length, 'aula espera', 'aulas esperam')} a revisão: ${partes}.${av ? ` Em ${av}, a conferência automática marcou ponto para olhar.` : ''}${devTxt}</span><button class="botao mini" data-ac="rv-abrir">${revisa() ? 'Revisar em sequência' : 'Ver em sequência'}</button></div>`;
+  }
+
+  function seqAbre() {
+    if (!U.dados) return;
+    const itens = U.dados.assuntos.filter(paraRevisar).sort(ordemRev).map(a => ({ id: a.rascunho.id, disciplina: a.disciplina, nome: a.nome, sit: a.rascunho.situacao, avisos: a.rascunho.avisos || 0, sem_lei: !!a.rascunho.sem_lei, blocos: a.rascunho.blocos, min: a.rascunho.min, feito: '' }));
+    if (!itens.length) { torrada('Nenhuma aula esperando a revisão.'); return; }
+    U.mont = null; U.seq = { itens, disc: '', pos: 0, lista: false, tudo: false, trava: false, fim: false, subir: true };
+    seqMostra();
+  }
+  // Abre a aula da vez. O botão de aprovar fica travado por um instante, para um clique dobrado não aprovar a aula seguinte sem leitura.
+  function seqMostra() {
+    const q = U.seq, p = seqPend();
+    U.ficha = null; U.editando = null; U.devolvendo = false; q.subir = true; q.lista = false; clearTimeout(q.rel);
+    if (q.pos < 0) q.pos = 0;
+    if (q.pos >= p.length) { q.fim = true; U.aberto = null; S.folha = { tipo: 'aulas' }; desenhaFolha(); return; }
+    q.fim = false; q.trava = true;
+    // A trava conta a partir do momento em que a aula aparece na tela.
+    const id = p[q.pos].id; U.aberto = null;
+    abre(id, true).then(() => { if (U.seq !== q || U.aberto !== id) return; q.rel = setTimeout(() => { q.trava = false; if (U.seq === q && S.folha && S.folha.tipo === 'aulas' && !U.editando && !U.devolvendo) desenhaFolha(); }, 1200); });
+  }
+  async function seqDecide(tipo, obs) {
+    const q = U.seq, it = seqPend()[q.pos]; if (!it || U.ocupado || !U.ficha) return;
+    U.ocupado = true; desenhaFolha();
+    try { await uapi(tipo === 'aprovada' ? 'publicar' : 'devolver', { aula_id: it.id, observacao: obs }); }
+    catch (e) { U.ocupado = false; torrada(e.message); desenhaFolha(); return; }
+    U.ocupado = false; it.feito = tipo; // a aula sai da fila e a seguinte ocupa o lugar dela
+    torrada(tipo === 'aprovada' ? 'Aula publicada. Ela já aparece para o aluno.' : 'Aula devolvida para ajuste.');
+    carrega();
+    if (U.seq === q && S.folha) seqMostra();
+  }
+
+  const seqLinha = (it, k, atual) => `<button class="rv-l ${k === atual ? 'at' : ''}" data-ac="rv-ir" data-v="${k}"><span><b>${esc(CURTO[it.disciplina] || it.disciplina)} · ${esc(it.nome)}</b><small>${it.sit === 'em_revisao' ? 'Enviada ao revisor' : 'Em preparo'} · ${plural(it.blocos, 'bloco', 'blocos')} · ${it.min} min${it.sem_lei ? ' · sem texto de lei' : ''}</small></span><span class="linha" style="flex:0 0 auto">${it.avisos ? `<span class="chip l">${plural(it.avisos, 'ponto', 'pontos')}</span>` : ''}${it.feito === 'pulada' ? '<span class="chip">pulada</span>' : ''}</span></button>`;
+
+  function seqHtml() {
+    const q = U.seq, p = seqPend(), ap = seqConta('aprovada'), dv = seqConta('devolvida');
+    const feitas = [ap ? plural(ap, 'aprovada', 'aprovadas') : '', dv ? plural(dv, 'devolvida', 'devolvidas') : ''].filter(Boolean).join(' · ');
+    // A folha só desliza na primeira vez: de uma aula para a outra, e a cada redesenho, ela fica parada.
+    const casca = (dentro) => { const parada = q.vista; q.vista = true; return `<div class="veu" data-ac="fecha"><div class="folha au-fo" role="dialog" aria-label="Revisão em sequência" style="width:min(100%,820px)${parada ? ';animation:none' : ''}">${dentro}</div></div>`; };
+    const topo = (rot, tit, sub) => `<div class="linha" style="align-items:flex-start"><div><small class="au-r">${rot}</small><h2>${tit}</h2>${sub ? `<small>${sub}</small>` : ''}</div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>`;
+    if (q.fim || !p.length) {
+      const fora = q.disc ? q.itens.filter(i => i.disciplina !== q.disc && (!i.feito || i.feito === 'pulada')).length : 0;
+      return casca(`${topo('Revisão em sequência', p.length ? 'Você chegou ao fim da fila' : 'Fila terminada', q.disc ? esc(q.disc) : '')}
+        <div class="meds tres-m"><div class="dest"><b class="num">${ap}</b><span>${ap === 1 ? 'aula aprovada e publicada' : 'aulas aprovadas e publicadas'}</span></div><div><b class="num">${dv}</b><span>${dv === 1 ? 'devolvida para ajuste' : 'devolvidas para ajuste'}</span></div><div class="${p.length ? 'al' : ''}"><b class="num">${p.length}</b><span>${p.length === 1 ? 'ficou sem decisão' : 'ficaram sem decisão'}</span></div></div>
+        ${p.length ? '<p class="nota"><b>O que ficou.</b> As aulas que você pulou continuam na fila, do jeito que estavam.</p>' : ''}
+        <div class="linha" style="justify-content:flex-start;flex-wrap:wrap">${p.length ? `<button class="botao" data-ac="rv-voltar">Voltar ${p.length === 1 ? 'à que ficou' : 'às ' + p.length + ' que ficaram'}</button>` : ''}${fora ? `<button class="botao ${p.length ? 'sec' : ''}" data-ac="rv-todas">Seguir com as ${fora} de outras disciplinas</button>` : ''}<button class="botao sec" data-ac="fecha">Fechar</button></div>`);
+    }
+    const it = p[q.pos], x = U.ficha, total = q.itens.filter(i => !q.disc || i.disciplina === q.disc).length, vez = `aula ${q.pos + 1} de ${p.length}${feitas ? ' · ' + feitas : ''}`;
+    if (!x) return casca(`${topo('Revisão em sequência · ' + vez, esc(it.nome), esc(it.disciplina))}<div class="rv-bar"><i style="width:${pct(total - p.length, total)}%"></i></div><p class="espera">Abrindo a aula…</p>`);
+    const a = x.aula, f = x.ficha, pode = revisa(), min = f.blocos.reduce((s, b) => s + b.min, 0), g = x.gerada;
+    const discs = {}; q.itens.forEach(i => { if (!i.feito || i.feito === 'pulada') discs[i.disciplina] = (discs[i.disciplina] || 0) + 1; });
+    const todas = Object.values(discs).reduce((s, n) => s + n, 0), mostra = q.tudo ? p : p.slice(0, 30);
+    const gerais = x.avisos.filter(v => !v.bloco), porBloco = x.avisos.filter(v => v.bloco);
+    const pontos = [
+      ...porBloco.map(v => `<button class="rv-a" data-ac="rv-bloco" data-v="${v.bloco}"><b>Bloco ${v.bloco}.</b> ${esc(v.texto)} <span class="suave">Ir ao bloco.</span></button>`),
+      ...gerais.map(v => `<p class="rv-a">${esc(v.texto)}</p>`),
+      g && g.em_lote ? '<p class="rv-a">Esta aula saiu de um lote: ninguém conferiu a lei nem o plano antes da escrita. Veja se ela cobre o tema inteiro.</p>' : '',
+      g && !g.lei ? '<p class="rv-a">Sem texto de lei: o conteúdo vem das regras da disciplina e precisa do olho de quem ensina a matéria.</p>' : '',
+      f.blocos.some(b => b.molde === 'resumo') ? '' : '<p class="rv-a">A aula não tem bloco de resumo.</p>',
+    ].filter(Boolean);
+    const origem = g ? `Gerada pela plataforma em ${esc(quando(g.em))}${g.lei ? `, com o texto de ${esc(g.lei)} lido no Planalto em ${esc(quando(g.lei_lida_em))}` : ''}.` : 'Esta aula não veio do gerador, então não passou pela conferência automática.';
+    const pe = U.editando ? '<div class="lt-pe"><small class="suave">Salve ou cancele a edição do bloco para decidir sobre a aula.</small></div>'
+      : !pode ? `<div class="lt-pe"><div class="linha"><span class="linha"><button class="botao sec mini" data-ac="rv-ant" ${q.pos ? '' : 'disabled'}>Anterior</button><button class="botao sec mini" data-ac="rv-pular">Próxima</button></span><small class="suave">Aprovar e devolver ficam com o nome de quem revisou: aparecem para quem entra com o próprio login.</small></div></div>`
+      : U.devolvendo ? `<div class="lt-pe"><label class="campo">O que precisa mudar<textarea id="au-obs" rows="3" maxlength="1500"></textarea></label><p class="erro-f" id="au-obs-erro" role="alert"></p><div class="linha"><button class="botao sec mini" data-ac="au-nao-devolver">Cancelar</button><button class="botao pet mini" data-ac="rv-devolver-ok" ${U.ocupado ? 'disabled' : ''}>Devolver e abrir a próxima</button></div></div>`
+      : `<div class="lt-pe"><div class="linha" style="flex-wrap:wrap"><span class="linha"><button class="botao sec mini" data-ac="rv-ant" ${q.pos ? '' : 'disabled'}>Anterior</button><button class="botao sec mini" data-ac="rv-pular">Pular</button></span><span class="linha"><button class="botao sec mini" data-ac="au-devolver">Devolver para ajuste</button><button class="botao" data-ac="rv-aprovar" ${q.trava || U.ocupado ? 'disabled' : ''}>${U.ocupado ? 'Publicando…' : 'Aprovar e publicar'}</button></span></div><small class="suave">Aprovar publica a aula com o seu nome e abre a próxima. Pular deixa a aula na fila, como está.</small></div>`;
+    return casca(`${topo('Revisão em sequência · ' + vez, esc(f.titulo || a.assunto), `${esc(a.disciplina)} · ${esc(a.assunto)}${f.fonte ? ' · ' + esc(f.fonte) : ''}`)}
+      <div class="rv-bar"><i style="width:${pct(total - p.length, total)}%"></i></div>
+      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><label class="au-dir">Disciplina <select data-rv="disc" aria-label="Revisar uma disciplina de cada vez"><option value="">Todas (${todas})</option>${Object.keys(discs).map(d => `<option value="${esc(d)}" ${d === q.disc ? 'selected' : ''}>${esc(d)} (${discs[d]})</option>`).join('')}</select></label><button class="botao sec mini" data-ac="rv-lista" aria-expanded="${q.lista}">${q.lista ? 'Esconder a fila' : 'Ver a fila'}</button></div>
+      ${q.lista ? `<div class="rv-ls">${mostra.map((i, k) => seqLinha(i, k, q.pos)).join('')}${p.length > 30 ? `<button class="sair" style="margin:8px 12px" data-ac="rv-tudo">${q.tudo ? 'mostrar só as 30 primeiras' : 'ver as outras ' + (p.length - 30) + ', na mesma ordem'}</button>` : ''}</div>` : ''}
+      <div class="linha" style="justify-content:flex-start;flex-wrap:wrap"><span class="chip ${a.situacao === 'em_revisao' ? 'l' : ''}">${a.situacao === 'em_revisao' ? 'Enviada ao revisor' : 'Em preparo'}</span><span class="chip">versão ${a.versao}</span><span class="chip">${TAMANHO[f.tamanho]}</span><span class="chip">${plural(f.blocos.length, 'bloco', 'blocos')} · ${min} min</span>${f.blocos.some(b => b.carreira) ? `<span class="chip l">${plural(f.blocos.filter(b => b.carreira).length, 'bloco direcionado', 'blocos direcionados')}</span>` : ''}${a.tem_no_ar ? '<span class="chip a">a versão anterior segue no ar</span>' : ''}</div>
+      <div class="rv-o ${pontos.length ? '' : 'ok'}"><div class="linha"><h3>${pontos.length ? 'Olhe primeiro' : 'Nenhum ponto marcado'}</h3>${pontos.length ? `<small class="num">${plural(pontos.length, 'ponto', 'pontos')}</small>` : ''}</div><small>${origem}${pontos.length ? '' : g ? ' A conferência automática não deixou ponto em aberto.' : ''}</small>${pontos.join('')}</div>
+      ${pode && a.tem_no_ar ? '<p class="nota"><b>Versão nova.</b> O bloco que você mexer ganha uma cópia só nesta versão. Os outros continuam os mesmos, com os cartões e as respostas que os alunos já deram.</p>' : ''}
+      ${f.blocos.map((b, k) => blocoHtml(b, k, pode)).join('')}
+      <div class="sub au-b"><small class="au-r">Mapa mental</small><ul class="au-mm"><li><b>${esc(f.titulo || a.assunto)}</b><ul>${f.mapa.ramos.map(noHtml).join('')}</ul></li></ul>${f.lembrete ? `<p class="au-ct"><b>Para lembrar na prova.</b> ${esc(f.lembrete.frase)}${f.lembrete.nota ? ' · ' + esc(f.lembrete.nota) : ''}</p>` : ''}</div>
+      ${pe}`);
+  }
+  ACOES['rv-abrir'] = seqAbre;
+  ACOES['rv-pular'] = () => { const q = U.seq, it = seqPend()[q.pos]; if (!it || U.ocupado) return; if (!it.feito) it.feito = 'pulada'; q.pos++; seqMostra(); };
+  ACOES['rv-ant'] = () => { if (U.ocupado || !U.seq.pos) return; U.seq.pos--; seqMostra(); };
+  ACOES['rv-ir'] = v => { if (U.ocupado) return; U.seq.pos = +v; seqMostra(); };
+  ACOES['rv-voltar'] = () => { U.seq.pos = 0; seqMostra(); };
+  ACOES['rv-todas'] = () => { U.seq.disc = ''; U.seq.pos = 0; seqMostra(); };
+  ACOES['rv-lista'] = () => { U.seq.lista = !U.seq.lista; desenhaFolha(); };
+  ACOES['rv-tudo'] = () => { U.seq.tudo = !U.seq.tudo; desenhaFolha(); };
+  ACOES['rv-bloco'] = v => { const el = document.getElementById('au-b' + v); if (!el) return; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); el.classList.add('alvo'); setTimeout(() => el.classList.remove('alvo'), 1600); };
+  ACOES['rv-aprovar'] = () => { if (U.seq.trava || U.editando) return; seqDecide('aprovada'); };
+  ACOES['rv-devolver-ok'] = () => {
+    const obs = document.getElementById('au-obs').value.trim();
+    if (!obs) { document.getElementById('au-obs-erro').textContent = 'Escreva o que precisa mudar na aula.'; return; }
+    seqDecide('devolvida', obs);
+  };
+  document.addEventListener('change', e => { if (!(e.target.dataset && e.target.dataset.rv === 'disc') || !U.seq || U.ocupado) return; U.seq.disc = e.target.value; U.seq.pos = 0; seqMostra(); });
+
   // ---------- Folha: montar a aula escolhendo blocos da biblioteca
   const blocoLinha = (b, extra) => `<span><b>${esc(b.titulo)}</b><small>${MOLDE[b.molde] || esc(b.molde)} · ${b.min} min${b.tema ? ' · ' + esc(b.tema) : ''}</small></span>${b.carreira ? `<span class="chip l">só ${esc(b.carreira)}</span>` : '<span class="chip v">todas</span>'}${extra}`;
   function montHtml() {
@@ -179,7 +291,7 @@
     let a = U.dados && U.dados.assuntos.find(x => x.id === assuntoId);
     if (!a) { try { U.dados = await uapi('fila'); calculaFaixas(); } catch (e) { torrada(e.message); return; } a = U.dados.assuntos.find(x => x.id === assuntoId); }
     if (!a) { torrada('Este tema não está na fila que o filtro mostra. Tire o filtro de mentoria.'); return; }
-    U.aberto = null; U.ficha = null; U.editando = null;
+    U.aberto = null; U.ficha = null; U.editando = null; U.seq = null;
     const m = U.mont = { assunto_id: assuntoId, nome: `${a.disciplina} · ${a.nome}`, blocos: [], discs: [], disc: null, temas: {}, tema: null, listas: {} };
     S.folha = { tipo: 'aulas' }; desenhaFolha();
     try {
@@ -193,14 +305,19 @@
     if (d0) await montCarrega(d0.disciplina); else desenhaFolha();
   }
 
-  function desenhaFolha() { const y = (document.querySelector('.folha') || {}).scrollTop || 0; document.getElementById('folha').innerHTML = U.mont ? montHtml() : U.aberto ? folhaHtml() : ''; const f = document.querySelector('.folha'); if (f) f.scrollTop = y; }
+  function desenhaFolha() {
+    let y = (document.querySelector('.folha') || {}).scrollTop || 0;
+    if (U.seq && U.seq.subir) { y = 0; U.seq.subir = false; } // aula nova na sequência começa do alto
+    document.getElementById('folha').innerHTML = U.mont ? montHtml() : U.seq ? seqHtml() : U.aberto ? folhaHtml() : '';
+    const f = document.querySelector('.folha'); if (f) f.scrollTop = y;
+  }
   async function abre(id, forca) {
     if (U.aberto !== id) { U.ficha = null; U.editando = null; U.devolvendo = false; }
     U.mont = null; U.aberto = id; S.folha = { tipo: 'aulas' }; desenhaFolha();
     if (!U.ficha || forca) { try { const r = await uapi('aula', { aula_id: id }); if (U.aberto === id) U.ficha = r; } catch (e) { torrada(e.message); return; } }
     if (U.aberto === id && S.folha) desenhaFolha();
   }
-  function fecha() { U.aberto = null; U.ficha = null; U.editando = null; U.devolvendo = false; U.mont = null; fechaFolha(); }
+  function fecha() { U.aberto = null; U.ficha = null; U.editando = null; U.devolvendo = false; U.mont = null; U.seq = null; fechaFolha(); }
 
   // A aba fica dentro da área Produção: o pacote do assunto de um lado, a aula em blocos do outro.
   const telaPacote = TELAS.producao, entraPacote = AO_ENTRAR.producao, seloPacote = SELOS.producao;
@@ -224,7 +341,7 @@
   ACOES['au-tudo'] = v => { U.tudo[v] = !U.tudo[v]; redesenha(); };
   ACOES['au-pedir'] = v => faz('pedir', { assunto_id: v }, 'Pedido registrado.');
   ACOES['au-cancelar'] = v => faz('cancelar-pedido', { assunto_id: v }, 'Pedido cancelado.');
-  ACOES['au-abrir'] = v => abre(v, true);
+  ACOES['au-abrir'] = v => { U.seq = null; abre(v, true); };
   ACOES['au-enviar'] = v => faz('enviar-revisor', { aula_id: v }, 'Aula enviada ao revisor.');
   ACOES['au-descartar'] = v => { if (confirm('Descartar esta aula em preparo? O texto dela é apagado. A aula que estiver no ar não muda.')) faz('descartar', { aula_id: v }, 'Aula em preparo descartada.', 'fecha'); };
   ACOES['au-publicar'] = v => { if (confirm('Aprovar e publicar esta aula, com o seu nome? Ela passa a ser a tarefa da missão dos alunos neste assunto.')) faz('publicar', { aula_id: v }, r => r.substituiu ? 'Aula publicada. Ela entrou no lugar da versão anterior.' : 'Aula publicada. Ela já aparece para o aluno.'); };
