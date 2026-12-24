@@ -195,7 +195,7 @@
       <p class="nota"><b>Como funciona.</b> A IA propõe a lista de temas da disciplina inteira, cada um do tamanho de uma aula, cortando pela lógica de ensino e não pela divisão da lei. Ela usa o índice das normas, lido no site do Planalto, e os programas dos editais, que mostram a profundidade que as bancas pedem. Depois, quem ensina a matéria ajusta e aprova. Nenhum tema é criado antes da aprovação.</p>
       ${G.erro ? `<p class="nota ge-av"><b>Não deu certo.</b> ${esc(G.erro)}</p>` : ''}
       <label class="campo">Nome da disciplina na casa<input id="gr-d" maxlength="120" value="${esc(f.disciplina)}" placeholder="Direito Administrativo" ${nova ? '' : 'readonly'}></label>
-      <div class="sub au-b"><small class="au-r">Normas da disciplina</small><small class="suave">Marque as leis que são o corpo da disciplina, até cinco. Matéria que não é estudo de lei (português, matemática, informática) fica sem nenhuma.</small>
+      <div class="sub au-b"><small class="au-r">Normas da disciplina</small><small class="suave">Marque as leis que são o corpo da disciplina, até vinte. Matéria que não é estudo de lei (português, matemática, informática) fica sem nenhuma.</small>
         <div class="gr-cx">${d.leis.map(l => `<label><input type="checkbox" data-gn="${esc(l.sigla)}" ${f.normas.includes(l.sigla) ? 'checked' : ''}> ${esc(l.nome)}</label>`).join('')}</div></div>
       <div class="sub au-b"><small class="au-r">Programas de editais</small><small class="suave">Quanto mais editais, melhor o corte: a grade precisa servir a todos. Os das mentorias que já estão na plataforma entram com um toque.</small>
         ${d.editais.length ? `<div class="gr-cx">${d.editais.map(e => `<label><input type="checkbox" data-ge="${e.id}" ${f.editais.includes(e.id) ? 'checked' : ''}> ${esc(e.mentoria)} · ${esc(e.disciplina)} <small>(${plural(e.linhas, 'linha', 'linhas')})</small></label>`).join('')}</div>` : ''}
@@ -243,7 +243,7 @@
   ACOES['gr-propor'] = async () => {
     gLeForm(); const f = G.form;
     if (f.disciplina.length < 3) return gErro('Diga o nome da disciplina.');
-    if (f.normas.length > 5) return gErro('Marque até cinco normas. Se a disciplina tem mais, escolha as principais: as outras entram como tema novo depois.');
+    if (f.normas.length > 20) return gErro('Marque até vinte normas. Se a disciplina tem mais, escolha as principais: as outras entram como tema novo depois.');
     G.ocupado = 'Pedindo…'; gDesenha();
     try { await gapi('propor', { disciplina: f.disciplina, normas: f.normas, editais: f.editais, colados: f.colados.filter(c => c.texto.trim().length >= 20), orientacao: f.orientacao.trim() || null }); }
     catch (e) { G.ocupado = ''; gDesenha(); return gErro(e.message); }
