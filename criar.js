@@ -1,11 +1,12 @@
 // Painel das mentorias Elite, criar mentoria: o assistente em cinco passos, do edital à publicação.
-// A equipe envia o edital, confere e aprova. A plataforma lê o edital, divide em linhas e sugere o tema da biblioteca de cada assunto.
+// A equipe envia o edital, confere e aprova. A plataforma lê o edital, divide em linhas e sugere, para cada assunto, os temas da grade da casa de que ele precisa.
+// O edital não cria tema: aponta para a grade. Um assunto amplo aponta para vários temas.
 // No painel geral, só dá o nome à mentoria nova. Dentro da mentoria, é a área Passos da criação.
 // Carregado depois de geral.js. Usa as ferramentas de painel.js (api, esc, plural, torrada, render, eu, S, CONFIG, NA_CASA, CURTO, FORMATO, TELAS, AO_ENTRAR, ACOES, trocaMentoria, recarregaEd).
 (function () {
-  const C = { id: null, nova: false, e: null, erro: '', passo: 1, ocupado: '', prog: '', form: null, disc: null, grupos: {}, temas: null, carreiras: null, trocando: null, novo: null, colando: null };
+  const C = { id: null, nova: false, e: null, erro: '', passo: 1, ocupado: '', prog: '', form: null, disc: null, grupos: {}, temas: null, carreiras: null, trocando: null, novo: null, colando: null, buscaT: '', todasD: false };
   const mapi = (acao, dados) => api(acao, dados || {}, 'mentorias');
-  const PASSOS = ['Edital', 'Biblioteca', 'Provas', 'Conteúdo', 'Publicar'];
+  const PASSOS = ['Edital', 'Grade', 'Provas', 'Conteúdo', 'Publicar'];
   const CONF = { alta: ['confiança alta', 'v'], media: ['confiança média', 'l'], baixa: ['confiança baixa', 'e'] };
   const COBRE = { igual: 'O tema cobre o que o edital pede.', tema_maior: 'O tema cobre o que o edital pede e mais um pouco.', tema_menor: 'O tema cobre só uma parte do que o edital pede.' };
   const naTela = () => NA_CASA ? (S.area === 'mentorias' && C.nova) : S.area === 'criacao';
@@ -148,50 +149,55 @@
       ${linhas ? `<p class="nota"><b>Conferência das linhas.</b> ${conf} de ${linhas} linhas conferidas. O texto de cada linha vem do edital; a lei ligada e o tipo são propostas da IA. A conferência é feita na área Edital, com esta mentoria aberta. <button class="botao sec mini" data-ac="cm-ir" data-v="edital">Abrir a área Edital desta mentoria</button></p>` : ''}</section>`;
   }
 
-  // ---------- Passo 2: biblioteca
+  // ---------- Passo 2: cada assunto do edital aponta para os temas da grade
+  const temaLinha = t => `<span class="cm-t"><b>${esc(CURTO[t.disciplina] || t.disciplina)} · ${esc(t.nome)}</b>${t.aula ? '<i class="chip v">aula no ar</i>' : t.video ? '<i class="chip">só vídeo</i>' : ''}</span>`;
+  function escolhaHtml(g, d) {
+    // A lista para marcar os temas à mão: primeiro a disciplina que corresponde à do edital; as outras, a pedido.
+    const ts = C.temas || [], q = sem(C.buscaT.trim()), marcados = C.marc || new Set(), dz = d.disciplina_biblioteca;
+    const ve = ts.filter(t => marcados.has(t.id) || (q ? sem(t.disciplina + ' ' + t.nome).includes(q) : (C.todasD || !dz || t.disciplina === dz)));
+    const grupos = {}; ve.forEach(t => { (grupos[t.disciplina] = grupos[t.disciplina] || []).push(t); });
+    const ordem = Object.keys(grupos).sort((a, b) => (b === dz) - (a === dz) || a.localeCompare(b));
+    return `<span class="para"><input class="busca" id="cm-busca-t" type="search" placeholder="Procurar tema na grade" aria-label="Procurar tema na grade" value="${esc(C.buscaT)}" style="max-width:none">
+      <span class="gr-cx" style="grid-template-columns:minmax(0,1fr);max-height:240px">${ordem.map(n => `<small class="au-r" style="margin-top:4px">${esc(n)}</small>${grupos[n].map(t => `<label><input type="checkbox" data-cmt="${t.id}" ${marcados.has(t.id) ? 'checked' : ''}> ${esc(t.nome)}${t.aula ? ' <small>(com aula)</small>' : ''}</label>`).join('')}`).join('') || '<small>Nenhum tema da grade com esse nome.</small>'}</span>
+      ${dz && !C.todasD && !q ? '<button class="sair" style="margin:0" data-ac="cm-todas-d">ver os temas das outras disciplinas</button>' : ''}<small>${plural(marcados.size, 'tema marcado', 'temas marcados')}.</small></span>
+      <span class="ac"><button class="botao pet mini" data-ac="cm-liga-sel" data-v="${esc(chaveDe(g))}" ${marcados.size ? '' : 'disabled'}>Ligar aos marcados</button><button class="botao sec mini" data-ac="cm-cancela">Cancelar</button></span>`;
+  }
   function grupoHtml(g, d) {
     const k = chaveDe(g), s = g.sugestao, sub = g.subitens.length ? `<small>${esc(g.subitens.join('; ').slice(0, 260))}${g.subitens.join('; ').length > 260 ? '…' : ''}</small>` : '';
     const topo = `<span class="t">${g.cod_assunto ? esc(g.cod_assunto) + '. ' : ''}${esc(g.assunto)}${sub}${g.lei ? `<small>Lei ligada: ${esc(g.lei)}</small>` : ''}</span>`;
-    const pode = comLogin() && !C.ocupado;
+    const pode = comLogin() && !C.ocupado, faltas = (s && s.faltas) || [];
+    const faltaHtml = faltas.map((f, n) => `<span class="cm-f"><b>A grade não tem tema para:</b> ${esc(f.nome)} <small>em ${esc(f.disciplina)}${f.cobre ? ' · ' + esc(f.cobre) : ''}</small>${pode ? `<button class="sair" style="margin:0" data-ac="cm-novo" data-v="${esc(k)}" data-n="${n}">criar este tema na grade e ligar</button>` : ''}</span>`).join('');
     let lado;
-    if (g.tema) lado = `<span class="para"><b>${esc(g.tema.disciplina)} · ${esc(g.tema.nome)}</b><small>${g.tema.aula ? 'tema com aula no ar' : g.tema.video ? 'tema só com videoaula' : 'tema ainda sem explicação'}</small></span>
-      <span class="ac"><span class="chip v">ligado</span>${pode && C.e.mentoria.situacao !== 'publicada' ? `<button class="sair" style="margin:0" data-ac="cm-desfaz" data-v="${esc(k)}">desfazer</button>` : ''}</span>`;
-    else if (C.trocando === k) lado = `<span class="para"><label class="campo">Tema da biblioteca<select id="cm-sel">${temasOpcoes(s && s.tipo === 'existe' ? s.assunto_id : null, d)}</select></label></span>
-      <span class="ac"><button class="botao pet mini" data-ac="cm-liga-sel" data-v="${esc(k)}">Ligar a este tema</button><button class="botao sec mini" data-ac="cm-cancela">Cancelar</button></span>`;
-    else if (C.novo === k) lado = `<span class="para"><label class="campo">Disciplina na biblioteca<input id="cm-nd" maxlength="120" value="${esc((s && s.tipo === 'novo' && s.disciplina) || d.disciplina_biblioteca || d.disciplina)}"></label><label class="campo">Nome do tema novo<input id="cm-nn" maxlength="200" value="${esc((s && s.tipo === 'novo' && s.nome) || g.assunto)}"></label></span>
-      <span class="ac"><button class="botao pet mini" data-ac="cm-liga-novo" data-v="${esc(k)}">Criar o tema e ligar</button><button class="botao sec mini" data-ac="cm-cancela">Cancelar</button></span>`;
-    else if (s && s.tipo === 'existe') lado = `<span class="para"><b>${esc(s.disciplina)} · ${esc(s.nome)}</b><small>${esc(COBRE[s.cobre] || '')} ${esc(s.motivo || '')}</small></span>
-      <span class="ac"><span class="chip ${CONF[s.confianca][1]}">${CONF[s.confianca][0]}</span>${pode ? `<button class="botao pet mini" data-ac="cm-liga-sug" data-v="${esc(k)}">Confirmar</button><button class="botao sec mini" data-ac="cm-troca" data-v="${esc(k)}">Outro tema</button><button class="botao sec mini" data-ac="cm-novo" data-v="${esc(k)}">Tema novo</button>` : ''}</span>`;
-    else if (s) lado = `<span class="para" style="background:var(--laranja-fraco)"><b>Tema novo: ${esc(s.disciplina)} · ${esc(s.nome)}</b><small>Nada na biblioteca cobre este assunto. ${esc(s.motivo || '')}</small></span>
-      <span class="ac"><span class="chip ${CONF[s.confianca][1]}">${CONF[s.confianca][0]}</span>${pode ? `<button class="botao pet mini" data-ac="cm-liga-sug" data-v="${esc(k)}">Criar e ligar</button><button class="botao sec mini" data-ac="cm-novo" data-v="${esc(k)}">Mudar o nome</button><button class="botao sec mini" data-ac="cm-troca" data-v="${esc(k)}">Já existe</button>` : ''}</span>`;
-    else lado = `<span class="para" style="background:var(--cinza-2)"><small>Sem sugestão ainda.</small></span><span class="ac">${pode ? `<button class="botao sec mini" data-ac="cm-troca" data-v="${esc(k)}">Escolher tema</button><button class="botao sec mini" data-ac="cm-novo" data-v="${esc(k)}">Tema novo</button>` : ''}</span>`;
+    if (g.temas.length) lado = `<span class="para">${g.temas.map(temaLinha).join('')}</span>
+      <span class="ac"><span class="chip v">${g.temas.length === 1 ? 'ligado a 1 tema' : 'ligado a ' + g.temas.length + ' temas'}</span>${pode && C.e.mentoria.situacao !== 'publicada' ? `<button class="sair" style="margin:0" data-ac="cm-desfaz" data-v="${esc(k)}">desfazer</button>` : ''}</span>`;
+    else if (C.trocando === k) lado = escolhaHtml(g, d);
+    else if (C.novo && C.novo.k === k) { const f = faltas[C.novo.n] || {};
+      lado = `<span class="para"><small>O tema entra na grade marcado para quem ensina a matéria conferir. A disciplina precisa ter grade aprovada.</small><label class="campo">Disciplina da grade<input id="cm-nd" maxlength="120" value="${esc(f.disciplina || d.disciplina_biblioteca || d.disciplina)}"></label><label class="campo">Nome do tema<input id="cm-nn" maxlength="160" value="${esc(f.nome || '')}"></label><label class="campo">O que ele cobre<input id="cm-nc" maxlength="400" value="${esc(f.cobre || '')}"></label></span>
+      <span class="ac"><button class="botao pet mini" data-ac="cm-liga-novo" data-v="${esc(k)}">Criar na grade e ligar</button><button class="botao sec mini" data-ac="cm-cancela">Cancelar</button></span>`; }
+    else if (s) lado = `<span class="para">${s.temas.map(temaLinha).join('') || '<small>A IA não achou tema da grade para este assunto.</small>'}${s.motivo ? `<small>${esc(s.motivo)}</small>` : ''}${faltaHtml}</span>
+      <span class="ac"><span class="chip ${CONF[s.confianca][1]}">${CONF[s.confianca][0]}</span>${pode ? `${s.temas.length ? `<button class="botao pet mini" data-ac="cm-liga-sug" data-v="${esc(k)}">Confirmar${s.temas.length > 1 ? ' os ' + s.temas.length : ''}</button>` : ''}<button class="botao sec mini" data-ac="cm-troca" data-v="${esc(k)}">Escolher os temas</button>` : ''}</span>`;
+    else lado = `<span class="para" style="background:var(--cinza-2)"><small>Sem sugestão ainda.</small></span><span class="ac">${pode ? `<button class="botao sec mini" data-ac="cm-troca" data-v="${esc(k)}">Escolher os temas</button>` : ''}</span>`;
     return `<div class="it cm-g">${topo}${lado}</div>`;
-  }
-  function temasOpcoes(sel, d) {
-    const ts = C.temas || [], grupos = {};
-    ts.forEach(t => { (grupos[t.disciplina] = grupos[t.disciplina] || []).push(t); });
-    // A disciplina que corresponde à do edital vem primeiro.
-    const ordem = Object.keys(grupos).sort((a, b) => (b === d.disciplina_biblioteca) - (a === d.disciplina_biblioteca) || a.localeCompare(b));
-    return ordem.map(n => `<optgroup label="${esc(n)}">${grupos[n].map(t => `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${esc(t.nome)}${t.aula ? ' (com aula)' : ''}</option>`).join('')}</optgroup>`).join('');
   }
   function passoBiblioteca() {
     const e = C.e, ds = e.disciplinas, n = e.numeros;
     if (!feitos(e)[0]) return '<section class="cartao"><p class="suave">Este passo abre quando a ficha do edital estiver com as linhas de todas as disciplinas.</p></section>';
     const tot = ds.reduce((s, d) => s + d.assuntos, 0), cas = ds.reduce((s, d) => s + d.casados, 0), sug = ds.reduce((s, d) => s + d.sugeridos, 0), semSug = tot - cas - sug;
     const d = ds.find(x => x.id === C.disc) || ds[0], gs = C.grupos[d.id];
-    return `<section class="cartao"><div class="linha"><h2>Cada assunto do edital com o seu tema da biblioteca</h2><b class="num">${cas} de ${tot} ligados</b></div>
+    return `<section class="cartao"><div class="linha"><h2>Cada assunto do edital aponta para os temas da grade</h2><b class="num">${cas} de ${tot} ligados</b></div>
       <div class="trilho v"><b style="width:${tot ? Math.round(cas / tot * 100) : 0}%"></b></div>
-      <p class="suave" style="font-size:13.5px">O tema é o que o aluno estuda: aula, cartões, perguntas e questões ficam presos a ele. Quando o tema já existe na biblioteca, esta mentoria aproveita o que está pronto. Quando não existe, é criado aqui e entra na fila de produção.</p>
+      <p class="suave" style="font-size:13.5px">O tema é o que o aluno estuda: aula, cartões, perguntas e questões ficam presos a ele. Os temas são os da grade da casa, cortados no tamanho de uma aula. O edital não cria tema: cada assunto aponta para os temas de que precisa, e um assunto amplo aponta para vários. O que já estiver pronto na grade, esta mentoria aproveita.</p>
+      ${n.temas_na_grade === 0 ? `<p class="nota ge-av"><b>A biblioteca ainda não tem grade aprovada.</b> Antes de ligar o edital, monte e aprove a grade das disciplinas dele na Biblioteca, no painel geral. <button class="botao sec mini" data-ac="cm-ir" data-v="biblioteca">Abrir a Biblioteca</button></p>` : ''}
+      ${n.falta_na_grade ? `<p class="nota ge-av"><b>${n.falta_na_grade === 1 ? 'Em 1 assunto' : 'Em ' + n.falta_na_grade + ' assuntos'}, a grade não tem tema para tudo o que o edital pede.</b> Veja o aviso em cada assunto: ou falta montar a grade daquela disciplina, ou falta um tema nela.</p>` : ''}
       ${C.ocupado ? `<p class="espera">${esc(C.prog || C.ocupado)}</p>` : `<div class="linha" style="justify-content:flex-start;flex-wrap:wrap;gap:8px">
-        ${semSug > 0 ? `<button class="botao pet mini" data-ac="cm-sugerir">Pedir à IA o tema de ${plural(semSug, 'assunto', 'assuntos')}</button>` : ''}
+        ${semSug > 0 && n.temas_na_grade ? `<button class="botao pet mini" data-ac="cm-sugerir">Pedir à IA os temas de ${plural(semSug, 'assunto', 'assuntos')}</button>` : ''}
         ${comLogin() && n.altas_existe ? `<button class="botao mini" data-ac="cm-altas" data-v="existe">Confirmar ${plural(n.altas_existe, 'ligação', 'ligações')} de confiança alta</button>` : ''}
-        ${comLogin() && n.altas_novo ? `<button class="botao sec mini" data-ac="cm-altas" data-v="novo">Criar ${plural(n.altas_novo, 'tema novo', 'temas novos')} de confiança alta</button>` : ''}
         ${sug && !semSug ? `<button class="sair" style="margin:0" data-ac="cm-sugerir">pedir as sugestões de novo</button>` : ''}</div>
-        ${(e.novos || []).length ? `<small class="suave">Temas novos de confiança alta, por disciplina da biblioteca: ${e.novos.map(x => esc(x.disciplina) + ' (' + x.temas + ')').join(', ')}. Para mudar a disciplina ou o nome de um deles, use "Mudar o nome" no assunto antes de criar todos.</small>` : ''}`}
+`}
       ${!comLogin() ? '<p class="nota"><b>Login.</b> Ligar assunto a tema fica com o nome de quem ligou, então só aparece para quem entra com o próprio login.</p>' : ''}</section>
     <section class="cartao">
       <div class="filtros" role="group" aria-label="Disciplina">${ds.map(x => `<button data-ac="cm-disc" data-v="${x.id}" aria-pressed="${x.id === d.id}">${esc(CURTO[x.disciplina] || x.disciplina.replace(/^Noções de /, ''))} <i class="num ${x.casados === x.assuntos ? '' : 'falta'}">${x.casados}/${x.assuntos}</i></button>`).join('')}</div>
-      <div class="linha"><span><b>${esc(d.disciplina)}</b>${d.disciplina_biblioteca ? ` <span class="suave">· na biblioteca: ${esc(d.disciplina_biblioteca)}</span>` : ''}</span></div>
+      <div class="linha"><span><b>${esc(d.disciplina)}</b>${d.disciplina_biblioteca ? ` <span class="suave">· na grade: ${esc(d.disciplina_biblioteca)}</span>` : ''}</span></div>
       ${gs ? gs.map(g => grupoHtml(g, d)).join('') : '<p class="espera">Carregando os assuntos…</p>'}</section>`;
   }
 
@@ -249,7 +255,7 @@
   async function depoisDeLigar() { delete C.grupos[C.disc]; C.trocando = null; C.novo = null; C.temas = null; await carrega(true); }
   async function liga(k, alvo) {
     const g = grupoDe(k); if (!g) return;
-    await ocupa('Ligando…', async () => { const r = await mapi('casar', Object.assign({ disciplina_id: C.disc, cod_assunto: g.cod_assunto, assunto: g.assunto }, alvo)); torrada(r.novo ? 'Tema criado na biblioteca e ligado ao assunto.' : 'Assunto ligado ao tema.'); });
+    await ocupa('Ligando…', async () => { const r = await mapi('casar', Object.assign({ disciplina_id: C.disc, cod_assunto: g.cod_assunto, assunto: g.assunto }, alvo)); torrada(r.novo ? 'Tema criado na grade e ligado ao assunto.' : r.temas === 1 ? 'Assunto ligado ao tema.' : 'Assunto ligado a ' + r.temas + ' temas.'); });
     await depoisDeLigar();
   }
   async function lerLinhas(ds) {
@@ -297,18 +303,21 @@
   ACOES['cm-sugerir'] = () => ocupa('Pedindo as sugestões…', async () => {
     // Uma disciplina por vez, na ordem do edital: assim o tema novo proposto para uma já aparece como opção para a seguinte.
     const ds = C.e.disciplinas.filter(d => d.casados < d.assuntos);
-    const erros = await emLote(ds, 1, 'Procurando na biblioteca o tema de cada assunto, disciplina por disciplina', d => mapi('casar-sugerir', { disciplina_id: d.id }));
+    const erros = await emLote(ds, 2, 'Procurando na grade os temas de cada assunto, disciplina por disciplina', d => mapi('casar-sugerir', { disciplina_id: d.id }));
     C.grupos = {}; await carrega(true);
     torrada(erros ? 'Algumas disciplinas ficaram sem sugestão. Peça de novo.' : 'Sugestões prontas. Confira e confirme.');
   });
-  ACOES['cm-altas'] = v => { if (confirm(v === 'novo' ? 'Criar na biblioteca os temas novos de confiança alta e ligar cada um ao assunto do edital?' : 'Confirmar todas as ligações de confiança alta com temas que já existem?')) ocupa('Confirmando…', async () => { const r = await mapi('casar-altas', { mentoria_id: C.id, quais: v }); torrada(v === 'novo' ? plural(r.novos, 'tema criado', 'temas criados') + ' na biblioteca.' : plural(r.feitos, 'assunto ligado', 'assuntos ligados') + '.'); C.grupos = {}; C.temas = null; await carrega(true); }); };
-  ACOES['cm-liga-sug'] = v => { const g = grupoDe(v), s = g && g.sugestao; if (s) liga(v, s.tipo === 'existe' ? { assunto_id: s.assunto_id } : { novo: { disciplina: s.disciplina, nome: s.nome } }); };
-  ACOES['cm-troca'] = async v => { await precisaTemas(); C.trocando = v; C.novo = null; redesenha(); };
-  ACOES['cm-novo'] = v => { C.novo = v; C.trocando = null; redesenha(); const c = document.getElementById('cm-nn'); if (c) c.focus(); };
+  ACOES['cm-altas'] = () => { if (confirm('Confirmar todos os assuntos em que a sugestão é de confiança alta e a grade tem tema para tudo?')) ocupa('Confirmando…', async () => { const r = await mapi('casar-altas', { mentoria_id: C.id }); torrada(plural(r.feitos, 'assunto ligado', 'assuntos ligados') + '.'); C.grupos = {}; C.temas = null; await carrega(true); }); };
+  ACOES['cm-liga-sug'] = v => { const g = grupoDe(v); if (g && g.sugestao) liga(v, {}); };
+  ACOES['cm-troca'] = async v => { await precisaTemas(); const g = grupoDe(v); C.marc = new Set(((g && g.sugestao && g.sugestao.temas) || []).map(t => t.id)); C.buscaT = ''; C.todasD = false; C.trocando = v; C.novo = null; redesenha(); };
+  ACOES['cm-todas-d'] = () => { C.todasD = true; redesenha(); };
+  ACOES['cm-novo'] = (v, b) => { C.novo = { k: v, n: +(b.dataset.n || 0) }; C.trocando = null; redesenha(); const c = document.getElementById('cm-nn'); if (c) c.focus(); };
   ACOES['cm-cancela'] = () => { C.trocando = null; C.novo = null; redesenha(); };
-  ACOES['cm-liga-sel'] = v => { const s = document.getElementById('cm-sel'); if (s && s.value) liga(v, { assunto_id: s.value }); };
-  ACOES['cm-liga-novo'] = v => liga(v, { novo: { disciplina: document.getElementById('cm-nd').value, nome: document.getElementById('cm-nn').value } });
-  ACOES['cm-desfaz'] = v => { const g = grupoDe(v); if (g && confirm('Desfazer a ligação deste assunto com o tema? O tema continua na biblioteca.')) ocupa('Desfazendo…', async () => { await mapi('descasar', { disciplina_id: C.disc, cod_assunto: g.cod_assunto, assunto: g.assunto }); }).then(depoisDeLigar); };
+  ACOES['cm-liga-sel'] = v => { if (C.marc && C.marc.size) liga(v, { temas: [...C.marc] }); };
+  ACOES['cm-liga-novo'] = v => liga(v, { novo: { disciplina: document.getElementById('cm-nd').value, nome: document.getElementById('cm-nn').value, cobre: document.getElementById('cm-nc').value } });
+  document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.cmt; if (!id || !C.marc) return; if (e.target.checked) C.marc.add(id); else C.marc.delete(id); redesenha(); });
+  document.addEventListener('input', e => { if (e.target.id !== 'cm-busca-t') return; C.buscaT = e.target.value; redesenha(); const i = document.getElementById('cm-busca-t'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } });
+  ACOES['cm-desfaz'] = v => { const g = grupoDe(v); if (g && confirm('Desfazer a ligação deste assunto com a grade? Os temas continuam na biblioteca.')) ocupa('Desfazendo…', async () => { await mapi('descasar', { disciplina_id: C.disc, cod_assunto: g.cod_assunto, assunto: g.assunto }); }).then(depoisDeLigar); };
   ACOES['cm-publicar'] = () => { if (confirm('Publicar esta mentoria, com o seu nome? Ela fica pronta para receber alunos.')) ocupa('Publicando…', async () => { await mapi('publicar', { mentoria_id: C.id }); torrada('Mentoria publicada.'); await carrega(true); }); };
   ACOES['cm-despublicar'] = () => { if (confirm('Voltar esta mentoria para preparação? Os alunos que já estão nela continuam com acesso.')) ocupa('Salvando…', async () => { await mapi('despublicar', { mentoria_id: C.id }); await carrega(true); }); };
   ACOES['cm-arquivar'] = () => { if (confirm('Arquivar esta mentoria? Ela sai das listas do painel. Nada é apagado.')) ocupa('Arquivando…', async () => { await mapi('arquivar', { mentoria_id: C.id }); trocaMentoria(''); }); };
