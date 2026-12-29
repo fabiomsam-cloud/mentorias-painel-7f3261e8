@@ -106,9 +106,14 @@
   function guardadasHtml() {
     const n = B.g.guardadas; if (!n) return '';
     const AU = { publicada: ['aula que estava no ar', 'v'], em_revisao: ['aula em revisão', 'a'], rascunho: ['aula em preparo', ''] };
+    // Onde cada uma está: grade aprovada (entra num tema daqui mesmo), rascunho (escolhe-se no rascunho) ou disciplina sem grade.
+    const onde = x => x.grade === 'aprovada' ? 'A grade da disciplina já foi aprovada: a aula pode entrar num tema.'
+      : x.grade ? (x.marcada_em ? `No rascunho da grade, está marcada para entrar em "${esc(x.marcada_em)}".` : 'A grade está em rascunho: o tema dela é escolhido lá, antes de aprovar.') : 'A disciplina ainda não tem grade.';
     return `<section class="cartao"><div class="linha"><h2>Aulas guardadas, fora da grade</h2><button class="botao sec mini" data-ac="bib-guard" aria-expanded="${B.verGuard}">${B.verGuard ? 'Esconder' : 'Ver as ' + n}</button></div>
-      <p class="suave" style="font-size:13.5px">São aulas feitas antes da grade, em temas que vieram de um edital. Nenhum aluno vê. Para usar uma delas, marque "usar a aula guardada" no tema certo antes de aprovar a grade da disciplina.</p>
-      ${B.verGuard ? (B.guard ? B.guard.map(x => `<div class="it bib-t"><span class="t">${esc(x.nome)}<small>${esc(x.disciplina)}${x.aula ? ' · ' + plural(x.aula.blocos, 'bloco', 'blocos') : ''} · ${plural(x.questoes, 'questão', 'questões')}</small></span><span class="ac">${x.aula ? `<span class="chip ${AU[x.aula.situacao][1]}">${AU[x.aula.situacao][0]}</span><button class="botao sec mini" data-ac="au-abrir" data-v="${x.aula.id}">Ver a aula</button>` : ''}</span></div>`).join('') : '<p class="espera">Carregando…</p>') : ''}</section>`;
+      <p class="suave" style="font-size:13.5px">São aulas feitas antes da grade, em temas que vieram de um edital. Nenhum aluno vê. Cada uma pode entrar num tema da grade: no rascunho, antes de aprovar, ou depois, por aqui.</p>
+      ${B.verGuard ? (B.guard ? B.guard.map(x => `<div class="it bib-t"><span class="t">${esc(x.nome)}<small>${esc(x.disciplina)}${x.aula ? ' · ' + plural(x.aula.blocos, 'bloco', 'blocos') : ''} · ${plural(x.questoes, 'questão', 'questões')}</small><small>${onde(x)}</small></span>
+        <span class="ac">${x.aula ? `<span class="chip ${AU[x.aula.situacao][1]}">${AU[x.aula.situacao][0]}</span><button class="botao sec mini" data-ac="au-abrir" data-v="${x.aula.id}">Ver a aula</button>` : ''}${comLogin() && x.grade === 'aprovada' ? `<button class="botao mini" data-ac="gu-abrir" data-v="${x.id}">Usar num tema</button>` : x.grade && x.grade !== 'aprovada' ? `<button class="botao sec mini" data-ac="gr-abrir" data-v="${esc(x.disciplina)}">Abrir o rascunho</button>` : ''}</span></div>`).join('') : '<p class="espera">Carregando…</p>') : ''}
+      ${B.verGuard && !comLogin() && B.guard && B.guard.some(x => x.grade === 'aprovada') ? '<small class="suave">Colocar a aula guardada num tema fica com o nome de quem colocou: aparece para quem entra com o próprio login.</small>' : ''}</section>`;
   }
 
   TELAS.biblioteca = function () {
@@ -142,7 +147,7 @@
   ACOES['bib-montar'] = v => { if (FILTRO) { guardaFiltro(''); FILTRO = ''; } ACOES['au-montar'](v); };
 
   // ---------- Folha: a grade de uma disciplina, do pedido à IA até a aprovação
-  const G = { disc: '', d: null, modo: '', temas: [], sujo: false, ed: null, colados: 1, ocupado: '', erro: '', rel: null, vista: false, form: null };
+  const G = { disc: '', d: null, modo: '', temas: [], sug: new Set(), sujo: false, ed: null, colados: 1, ocupado: '', erro: '', rel: null, vista: false, form: null };
   const gAberta = () => S.folha && S.folha.tipo === 'grade';
   function gDesenha() {
     if (!gAberta()) return;
@@ -161,7 +166,7 @@
     G.d = d; G.disc = d.disciplina; const g = d.grade; G.erro = '';
     if (!g) G.modo = 'form';
     else if (g.situacao === 'propondo') G.modo = g.parou ? 'form' : 'propondo';
-    else if (g.situacao === 'rascunho' && g.proposta) { G.modo = 'rascunho'; G.temas = JSON.parse(JSON.stringify(g.proposta.temas)); G.sujo = false; G.ed = null; }
+    else if (g.situacao === 'rascunho' && g.proposta) { G.modo = 'rascunho'; G.temas = JSON.parse(JSON.stringify(g.proposta.temas)); G.sug = new Set(G.temas.filter(t => t.guardada_id && !t.usar_guardada)); G.sujo = false; G.ed = null; }
     else if (g.situacao === 'rascunho') { G.modo = 'form'; G.erro = g.erro || ''; }
     else G.modo = 'aprovada';
     if (g && g.parou) G.erro = 'A proposta anterior não terminou. Peça de novo.';
@@ -213,8 +218,20 @@
       <p class="erro-f" id="gt-erro" role="alert"></p><span class="linha" style="justify-content:flex-start"><button class="botao pet mini" data-ac="gr-ed-ok" data-v="${k}">Guardar</button><button class="botao sec mini" data-ac="gr-ed-nao" data-v="${k}">Cancelar</button></span></div>`;
     return `<div class="gr-t"><span class="num">${k + 1}</span><span class="t"><b>${esc(t.nome)}</b>${t.cobre ? `<small>${esc(t.cobre)}</small>` : ''}${t.fonte ? `<small class="gr-f">${esc(t.fonte)}</small>` : ''}
         ${grande ? `<small class="am">Trecho de lei de ${milhar(t.caracteres)} caracteres: é grande para uma aula. Divida em dois temas.</small>` : ''}
-        ${guard ? `<label class="gr-g"><input type="checkbox" data-gu="${k}" ${t.usar_guardada ? 'checked' : ''}> usar a aula guardada "${esc(guard.nome)}" neste tema</label>` : ''}</span>
+        ${guard && t.usar_guardada ? `<small class="gr-g">Recebe a aula guardada "${esc(guard.nome)}".</small>` : ''}</span>
       <span class="ac"><button class="sair" data-ac="gr-ed" data-v="${k}">editar</button><button class="sair" data-ac="gr-sobe" data-v="${k}" ${k ? '' : 'disabled'}>subir</button><button class="sair" data-ac="gr-desce" data-v="${k}" ${k < G.temas.length - 1 ? '' : 'disabled'}>descer</button><button class="sair" data-ac="gr-junta" data-v="${k}" ${k < G.temas.length - 1 ? '' : 'disabled'}>juntar com o de baixo</button><button class="sair" data-ac="gr-dup" data-v="${k}">dividir em dois</button><button class="sair" data-ac="gr-tira" data-v="${k}">tirar</button></span></div>`;
+  }
+  // As aulas que a casa já tem na disciplina: quem ensina a matéria escolhe em que tema cada uma entra. A sugestão da IA aparece, mas não vale sozinha.
+  const AULA = { publicada: 'aula que estava no ar', em_revisao: 'aula em revisão', rascunho: 'aula em preparo' };
+  function gGuardadasHtml() {
+    const gs = G.d.guardadas || []; if (!gs.length) return '';
+    const us = corridas();
+    return `<div class="rv-o ok gr-ag"><h3>${gs.length === 1 ? 'A casa já tem uma aula pronta nesta disciplina' : 'A casa já tem ' + gs.length + ' aulas prontas nesta disciplina'}</h3>
+      <small>Foram feitas antes da grade. Escolha em que tema cada uma entra: ao aprovar, ela passa a ser a aula desse tema. Se o recorte não bater com nenhum tema, deixe sem usar. Ela continua guardada e pode entrar depois.</small>
+      ${gs.map(x => { const em = G.temas.findIndex(t => t.guardada_id === x.id && t.usar_guardada), sug = G.temas.find(t => t.guardada_id === x.id && !t.usar_guardada && t.nome);
+        return `<div class="gr-a"><span class="t"><b>${esc(x.nome)}</b><small>${AULA[x.aula] || 'sem aula'}${x.blocos ? ' · blocos: ' + esc(x.blocos) : ''}</small>${sug && em < 0 ? `<small class="gr-f">Sugestão da IA: "${esc(sug.nome)}".</small>` : ''}</span>
+          <label class="campo">Entra no tema<select data-gs="${x.id}"><option value="">não usar agora</option>${us.map(u => `<optgroup label="${esc(u.nome)}">${u.ks.filter(k => G.temas[k].nome).map(k => { const t = G.temas[k], outra = t.usar_guardada && t.guardada_id !== x.id;
+            return `<option value="${k}" ${k === em ? 'selected' : ''} ${outra ? 'disabled' : ''}>${k + 1}. ${esc(t.nome)}${outra ? ' (já recebe outra aula)' : ''}</option>`; }).join('')}</optgroup>`).join('')}</select></label></div>`; }).join('')}</div>`;
   }
   function gRascunhoHtml() {
     const g = G.d.grade, p = g.proposta, us = corridas(), grandes = G.temas.filter(t => t.caracteres > GRANDE).length;
@@ -224,6 +241,7 @@
       ${p.aviso ? `<p class="nota"><b>Recado da IA.</b> ${esc(p.aviso)}</p>` : ''}
       ${p.sem_casa && p.sem_casa.length ? `<p class="nota ge-av"><b>Itens de edital que ficaram sem tema.</b> ${p.sem_casa.map(esc).join('; ')}. Acrescente o tema que falta ou diga à IA, em outra proposta.</p>` : ''}
       ${p.leitura && p.leitura.length ? `<p class="nota ge-av"><b>Norma que não foi lida.</b> ${p.leitura.map(esc).join(' ')}</p>` : ''}
+      ${gGuardadasHtml()}
       ${us.map((u, j) => `<div class="gr-u"><div class="linha"><h3>${esc(u.nome)}</h3><span class="linha"><small class="suave num">${plural(u.ks.length, 'tema', 'temas')}</small><button class="sair" style="margin:0" data-ac="gr-ren" data-v="${j}">renomear a unidade</button></span></div>${u.ks.map(k => gLinha(G.temas[k], k)).join('')}<div><button class="sair" style="margin:0" data-ac="gr-mais" data-v="${u.ks[u.ks.length - 1]}">adicionar tema nesta unidade</button></div></div>`).join('')}
       <p class="erro-f" id="gr-erro" role="alert"></p>
       <div class="lt-pe"><div class="linha" style="flex-wrap:wrap"><span class="linha"><button class="sair" style="margin:0" data-ac="gr-descartar">descartar</button><button class="botao sec mini" data-ac="gr-outra">Pedir outra proposta</button></span>
@@ -263,12 +281,18 @@
   ACOES['gr-desce'] = v => { const k = +v, a = G.temas[k], b = G.temas[k + 1]; if (!b) return; if ((a.grupo || '') !== (b.grupo || '')) a.grupo = b.grupo; else { G.temas[k + 1] = a; G.temas[k] = b; } muda(); };
   ACOES['gr-junta'] = v => { const k = +v, a = G.temas[k], b = G.temas[k + 1]; if (!b || !confirm(`Juntar "${a.nome}" com "${b.nome}" num tema só? Fica o nome do primeiro, e você pode mudar depois.`)) return;
     a.cobre = [a.cobre, b.cobre].filter(Boolean).join(' ').slice(0, 600) || null; a.fonte = [a.fonte, b.fonte].filter(Boolean).join('; ').slice(0, 300) || null; a.normas = [...(a.normas || []), ...(b.normas || [])].slice(0, 4);
-    a.caracteres = a.caracteres && b.caracteres ? a.caracteres + b.caracteres : null; G.temas.splice(k + 1, 1); muda(); };
+    a.caracteres = a.caracteres && b.caracteres ? a.caracteres + b.caracteres : null; if (b.usar_guardada && !a.usar_guardada) { a.guardada_id = b.guardada_id; a.usar_guardada = true; } G.temas.splice(k + 1, 1); muda(); };
   ACOES['gr-dup'] = v => { const k = +v, a = G.temas[k]; G.temas.splice(k + 1, 0, Object.assign({}, a, { nome: '', cobre: null, guardada_id: null, usar_guardada: false, caracteres: null })); G.ed = k + 1; muda(); const c = document.getElementById('gt-n'); if (c) c.focus(); torrada('Dê o nome da segunda parte e ajuste o que cada uma cobre.'); };
   ACOES['gr-tira'] = v => { const t = G.temas[+v]; if (confirm(`Tirar "${t.nome}" da grade?`)) { G.temas.splice(+v, 1); muda(); } };
   ACOES['gr-mais'] = v => { const k = +v, base = G.temas[k]; G.temas.splice(k + 1, 0, { nome: '', grupo: base.grupo, cobre: null, fonte: null, normas: [], tipo: base.tipo, guardada_id: null, usar_guardada: false, caracteres: null }); G.ed = k + 1; muda(); const c = document.getElementById('gt-n'); if (c) c.focus(); };
   ACOES['gr-ren'] = v => { const u = corridas()[+v], n = prompt('Nome da unidade', u.nome); if (n == null) return; const nome = n.replace(/\s+/g, ' ').trim(); if (nome.length < 2) return; u.ks.forEach(k => { G.temas[k].grupo = nome; }); muda(); };
-  document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.gu; if (k == null || !gAberta()) return; G.temas[+k].usar_guardada = e.target.checked; G.sujo = true; });
+  // Escolher o tema de uma aula guardada. Tirar a escolha devolve o tema ao que era: só a sugestão da IA continua anotada.
+  document.addEventListener('change', e => {
+    const id = e.target.dataset && e.target.dataset.gs; if (!id || !gAberta()) return;
+    G.temas.forEach(t => { if (t.guardada_id === id && t.usar_guardada) { t.usar_guardada = false; if (!G.sug.has(t)) t.guardada_id = null; } });
+    if (e.target.value !== '') { const t = G.temas[+e.target.value]; if (t && !(t.usar_guardada && t.guardada_id !== id)) { t.guardada_id = id; t.usar_guardada = true; } }
+    muda();
+  });
   async function gSalva() {
     if (G.temas.some(t => !t.nome)) { gErro('Há tema sem nome. Dê um nome ou tire o tema.'); return false; }
     try { await gapi('salvar', { grade_id: G.d.grade.id, temas: G.temas }); G.d.grade.proposta.temas = JSON.parse(JSON.stringify(G.temas)); G.sujo = false; return true; } catch (e) { gErro(e.message); return false; }
@@ -285,6 +309,40 @@
   };
   ACOES['gr-outra'] = () => { if (!confirm('Pedir outra proposta? O rascunho de agora, com o que você mexeu, é trocado pela proposta nova.')) return; const d = G.d; d.grade = Object.assign({}, d.grade, { proposta: null, situacao: 'rascunho', erro: null }); gRecebe(d); gDesenha(); };
   ACOES['gr-descartar'] = async () => { if (!confirm(`Descartar o rascunho da grade de ${G.disc}? A disciplina volta a ficar sem grade.`)) return; try { await gapi('descartar', { grade_id: G.d.grade.id }); torrada('Rascunho descartado.'); } catch (e) { return gErro(e.message); } fechaFolha(); recarregaTudo(); };
+
+  // ---------- Folha: a aula guardada entra num tema da grade já aprovada
+  const U = { g: null, disc: '', temas: null, busca: '', ocupado: false, vista: false };
+  const uAberta = () => S.folha && S.folha.tipo === 'guardada';
+  const uLivres = () => (U.temas || []).filter(t => !t.aula && !t.preparo);
+  function uDesenha() { if (!uAberta()) return; document.getElementById('folha').innerHTML = uHtml(); U.vista = true; }
+  function uHtml() {
+    const x = U.g, ok = B.g.grades.filter(g => g.situacao === 'aprovada'), q = sem(U.busca.trim()), livres = uLivres(), mostra = q ? livres.filter(t => sem(t.nome + ' ' + (t.cobre || '')).includes(q)) : livres;
+    return `<div class="veu" data-ac="fecha"><div class="folha" role="dialog" aria-label="Usar a aula guardada num tema" style="${U.vista ? 'animation:none' : ''}">
+      <div class="linha" style="align-items:flex-start"><div><small class="au-r">Aula guardada</small><h2>${esc(x.nome)}</h2></div><button class="botao sec mini" data-ac="fecha">Fechar</button></div>
+      <p class="suave">Escolha o tema da grade que esta aula ensina. A aula, os blocos, as perguntas, os cartões e as questões dela passam a ser desse tema, com o nome e o recorte que ele tem na grade. Confira antes se o recorte da aula é o mesmo do tema.</p>
+      ${ok.length > 1 ? `<label class="campo">Disciplina<select id="gu-disc">${ok.map(g => `<option ${g.disciplina === U.disc ? 'selected' : ''}>${esc(g.disciplina)}</option>`).join('')}</select></label>` : ''}
+      ${!U.temas ? '<p class="espera">Carregando os temas…</p>' : !livres.length ? `<p class="nota ge-av">Todos os temas de ${esc(U.disc)} já têm aula ou aula em preparo.</p>` : `
+        ${livres.length > 12 ? `<input class="busca" id="gu-busca" type="search" placeholder="Procurar tema" aria-label="Procurar tema" value="${esc(U.busca)}">` : ''}
+        <label class="campo">Tema que recebe a aula<select id="gu-tema" size="${Math.min(10, Math.max(4, mostra.length + 2))}">${unidades(mostra).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <small class="suave">${q ? plural(mostra.length, 'tema encontrado', 'temas encontrados') : plural(livres.length, 'tema sem aula', 'temas sem aula')} em ${esc(U.disc)}. Tema que já tem aula não aparece.</small>`}
+      <p class="erro-f" id="gu-erro" role="alert"></p>
+      <div class="linha"><button class="botao sec mini" data-ac="fecha">Cancelar</button><button class="botao pet" data-ac="gu-ok" ${U.ocupado || !livres.length ? 'disabled' : ''}>${U.ocupado ? 'Colocando…' : 'Usar a aula neste tema'}</button></div></div></div>`;
+  }
+  async function uCarrega(disc) { U.disc = disc; U.temas = null; U.busca = ''; uDesenha(); try { U.temas = (await gapi('abrir', { disciplina: disc })).temas; } catch (e) { torrada(e.message); U.temas = []; } uDesenha(); }
+  ACOES['gu-abrir'] = v => { const x = (B.guard || []).find(g => g.id === v); if (!x) return; U.g = x; U.ocupado = false; U.vista = false; S.folha = { tipo: 'guardada' }; uCarrega(x.disciplina); };
+  document.addEventListener('change', e => { if (e.target.id === 'gu-disc' && uAberta()) uCarrega(e.target.value); });
+  document.addEventListener('input', e => { if (e.target.id !== 'gu-busca' || !uAberta()) return; U.busca = e.target.value; uDesenha(); const i = document.getElementById('gu-busca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } });
+  ACOES['gu-ok'] = async () => {
+    const sel = document.getElementById('gu-tema'), id = sel && sel.value, alvo = (U.temas || []).find(t => t.id === id), erro = t => { const e = document.getElementById('gu-erro'); if (e) e.textContent = t; };
+    if (!alvo) return erro('Escolha o tema que recebe a aula.');
+    const sit = U.g.aula && U.g.aula.situacao, depois = sit === 'publicada' ? 'Como a aula estava no ar, ela passa a aparecer para os alunos das mentorias que usam esse tema.' : sit ? 'A aula continua em preparo ou em revisão até ser aprovada.' : '';
+    if (!confirm(`A aula guardada "${U.g.nome}" passa a ser a aula do tema "${alvo.nome}", em ${U.disc}, com o seu nome. ${depois} Não dá para desfazer por aqui. Confirma?`)) return;
+    U.ocupado = true; uDesenha();
+    try { await gapi('guardada-usar', { guardada_id: U.g.id, assunto_id: id }); } catch (e) { U.ocupado = false; uDesenha(); return erro(e.message); }
+    const disc = U.disc; fechaFolha(); torrada('A aula entrou no tema.'); B.guard = null; B.temas = {}; await recarregaTudo();
+    if (B.verGuard && B.g.guardadas) { try { B.guard = (await gapi('guardadas')).guardadas; } catch (e) { B.guard = []; } }
+    carregaTemas(disc, true);
+  };
 
   // ---------- Folha: a grade aprovada muda um tema de cada vez
   const T = { modo: '', tema: null, parecidos: null, ocupado: false, vista: false };
